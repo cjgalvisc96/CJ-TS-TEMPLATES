@@ -1,0 +1,14 @@
+import type { Role, User } from './user';
+
+export type Permission = 'dummies:read' | 'dummies:write' | 'dummies:delete';
+
+// What each role may do, as the API defines it. It only decides what to show: the API checks every
+// request by itself.
+const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  admin: ['dummies:read', 'dummies:write', 'dummies:delete'],
+  member: ['dummies:read', 'dummies:write'],
+};
+
+export function can(user: User | null | undefined, permission: Permission) {
+  return user ? ROLE_PERMISSIONS[user.role].includes(permission) : false;
+}

@@ -1,0 +1,7 @@
+/**
+ * Starts sending traces, web vitals and errors, in production only. The code is loaded apart, so
+ * it does not delay the first render.
+ */
+export function startTelemetry() {
+  if ([= 'import.meta.env.PROD' if framework == 'react' else "process.env.NODE_ENV === 'production'" =]) void import('./browser').then(({ start }) => start());
+}

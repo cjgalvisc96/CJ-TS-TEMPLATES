@@ -1,0 +1,50 @@
+import { HttpResponse, http } from 'msw';
+import { NextResponse } from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import { server } from '../../../tests/server';
+import { request } from './http';
+import { createQueryClient } from './query-client';
+import { ACCESS_COOKIE, clearTokens, REFRESH_COOKIE, saveTokens } from './tokens';
+
+vi.mock('next/headers', () => ({
+  cookies: async () => new Map([['access-token', { value: 'from-the-cookie' }]]),
+}));
+
+afterEach(() => vi.unstubAllGlobals());
+
+const getThing = () => request(z.string(), '/v1/thing');
+
+describe('the session', () => {
+  it('is sent by the server from the cookie', async () => {
+    server.use(
+      http.get('*/api/v1/thing', ({ request }) =>
+        HttpResponse.json(request.headers.get('authorization')),
+      ),
+    );
+    vi.stubGlobal('window', undefined);
+
+    await expect(getThing()).resolves.toBe('Bearer from-the-cookie');
+  });
+
+  it('tells the app when it is over', async () => {
+    server.use(http.get('*/api/v1/thing', () => new HttpResponse(null, { status: 401 })));
+    const onSessionExpired = vi.fn();
+    const queryClient = createQueryClient(onSessionExpired);
+
+    await queryClient.prefetchQuery({ queryKey: ['thing'], queryFn: getThing });
+
+    expect(onSessionExpired).toHaveBeenCalledOnce();
+  });
+
+  it('is kept where scripts cannot read it, until the token is about to expire', () => {
+    const { cookies } = new NextResponse();
+
+    saveTokens(cookies, { access_token: 'a', refresh_token: 'r', expires_in: 900 });
+    expect(cookies.get(ACCESS_COOKIE)).toMatchObject({ value: 'a', httpOnly: true, maxAge: 870 });
+    expect(cookies.get(REFRESH_COOKIE)).toMatchObject({ value: 'r', httpOnly: true });
+
+    clearTokens(cookies);
+    expect(cookies.get(REFRESH_COOKIE)?.value).toBe('');
+  });
+});

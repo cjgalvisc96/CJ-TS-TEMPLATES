@@ -16,6 +16,10 @@ What keeps the app safe to run. `docs/operations.md` explains how to operate it.
   smaller library or load it on demand before raising it.
 - **Dependencies**: exact versions, at least a week old (`pnpm-workspace.yaml`). Renovate updates
   them. Question each new one: the platform may already do it.
+[%- if observability %]
+- **Telemetry** goes to `/otlp` on the app's own origin, never straight to a vendor. Do not put personal
+  data, tokens or raw ids in a span, a log or a route: ids make every value of a metric unique.
+[%- endif %]
 - **Images**: production runs as a non-root user, without development dependencies.
 - **Tasks**: `Taskfile.yml` is the single entry point, and CI (`[= ci_file =]`) runs the same
   targets. A new check is a task first.

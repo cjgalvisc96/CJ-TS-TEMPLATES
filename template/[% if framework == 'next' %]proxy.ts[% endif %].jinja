@@ -1,0 +1,97 @@
+import { type NextRequest, NextResponse } from 'next/server';
+[%- if auth %]
+import {
+  ACCESS_COOKIE,
+  ApiError,
+  request as callApi,
+  clearTokens,
+  REFRESH_COOKIE,
+  saveTokens,
+  type Tokens,
+  tokensSchema,
+} from '@/shared/api';
+[%- endif %]
+import { serverEnv } from '@/shared/config';
+
+/**
+ * Forwards /api/v1 to the backend[= ' and /otlp to the collector' if observability else '' =]. The browser only ever calls its own origin, so there is no
+ * CORS to configure; the addresses are read on each request, so one image runs in every environment.
+[%- if auth %]
+ * It also adds the token of the session, which the browser keeps in a cookie that scripts cannot
+ * read, and renews it.
+[%- endif %]
+ */
+[%- if auth %]
+export async function proxy(request: NextRequest) {
+[%- else %]
+export function proxy(request: NextRequest) {
+[%- endif %]
+  const { pathname, search } = request.nextUrl;
+[%- if observability %]
+  if (pathname.startsWith('/otlp/')) return forwardTelemetry(request);
+[%- endif %]
+[%- if auth %]
+
+  const renewed = await renewSession(request);
+  if (renewed) {
+    // For what runs after this, in the same request.
+    request.cookies.set(ACCESS_COOKIE, renewed.access_token);
+    request.cookies.set(REFRESH_COOKIE, renewed.refresh_token);
+  } else if (renewed === null) {
+    request.cookies.delete([ACCESS_COOKIE, REFRESH_COOKIE]);
+  }
+
+  const headers = new Headers(request.headers);
+  let response: NextResponse;
+  if (pathname.startsWith('/api/v1/')) {
+    const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+    if (accessToken) headers.set('authorization', `Bearer ${accessToken}`);
+    headers.delete('cookie');
+    const target = new URL(`${pathname}${search}`, serverEnv().API_URL);
+    response = NextResponse.rewrite(target, { request: { headers } });
+  } else {
+    response = NextResponse.next({ request: { headers } });
+  }
+  if (renewed) saveTokens(response.cookies, renewed);
+  else if (renewed === null) clearTokens(response.cookies);
+  return response;
+}
+
+/** New tokens when the access token is gone, `null` when the session is over. */
+async function renewSession({ cookies }: NextRequest): Promise<Tokens | null | undefined> {
+  const refreshToken = cookies.get(REFRESH_COOKIE)?.value;
+  if (cookies.has(ACCESS_COOKIE) || !refreshToken) return undefined;
+  try {
+    return await callApi(tokensSchema, '/v1/auth/refresh', {
+      method: 'POST',
+      body: { refresh_token: refreshToken },
+      anonymous: true,
+    });
+  } catch (error) {
+    // An API that is down says nothing about the session: keep it.
+    return error instanceof ApiError && error.status < 500 ? null : undefined;
+  }
+}
+[%- else %]
+  return NextResponse.rewrite(new URL(`${pathname}${search}`, serverEnv().API_URL));
+}
+[%- endif %]
+[%- if observability %]
+
+function forwardTelemetry(request: NextRequest) {
+  const collector = serverEnv().OTEL_EXPORTER_OTLP_ENDPOINT;
+  if (!collector || request.method !== 'POST') return new NextResponse(null, { status: 204 });
+  const headers = new Headers(request.headers);
+  headers.delete('cookie');
+  const target = new URL(request.nextUrl.pathname.replace('/otlp', ''), collector);
+  return NextResponse.rewrite(target, { request: { headers } });
+}
+[%- endif %]
+[% if auth %]
+// Everything but static files, because rendering a page also needs a token that is still valid.
+export const config = { matcher: '/((?!_next/|healthz|favicon.svg).*)' };
+[%- elif observability %]
+export const config = { matcher: ['/api/v1/:path*', '/otlp/:path*'] };
+[%- else %]
+export const config = { matcher: '/api/v1/:path*' };
+[%- endif %]

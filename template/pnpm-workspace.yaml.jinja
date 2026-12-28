@@ -1,0 +1,8 @@
+# Versions younger than a week are not installed: most malicious releases are caught by then.
+minimumReleaseAge: 10080
+[%- if observability and framework == 'next' %]
+
+# Install scripts only run when they are allowed here. This one just prints a warning.
+allowBuilds:
+  protobufjs: false
+[%- endif %]

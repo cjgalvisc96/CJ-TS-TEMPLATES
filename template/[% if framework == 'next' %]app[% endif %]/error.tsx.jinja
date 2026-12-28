@@ -1,0 +1,12 @@
+'use client';
+
+[% if observability %]import { useEffect } from 'react';
+[% endif %]import { ErrorFallback } from '@/shared/ui';
+
+export default function ErrorBoundary({[= ' error,' if observability else '' =] reset }: { error: Error; reset: () => void }) {
+[%- if observability %]
+  // So that it is reported as the errors that nobody catches.
+  useEffect(() => reportError(error), [error]);
+[%- endif %]
+  return <ErrorFallback onRetry={reset} />;
+}

@@ -24,9 +24,12 @@ Requirements: [Node.js](https://nodejs.org/) [= node_version =] or newer and [Ta
 Set `API_URL` in `.env` and run `task run:live`. The browser always calls `/api` on the app's own
 origin, and the server forwards it, so the API needs no CORS.
 
-The example expects `GET` and `POST /api/v1/dummies` and `DELETE /api/v1/dummies/{id}`, which is what
-a project of [CJ-PY-TEMPLATES](https://github.com/cjgalvisc96/CJ-PY-TEMPLATES) (without
-authentication) offers on port 8000.
+The example expects `GET` and `POST /api/v1/dummies` and `DELETE /api/v1/dummies/{id}`[= ', and `register`,\n`token`, `refresh` and `me` under `/api/v1/auth`' if auth else '' =], which is what
+a project of [CJ-PY-TEMPLATES](https://github.com/cjgalvisc96/CJ-PY-TEMPLATES) ([= 'with `AUTH=true AUTHORIZATION=true`' if authorization else 'with `AUTH=true`' if auth else 'without\nauthentication' =]) offers on port 8000.
+[%- if auth %]
+
+With the mock API, log in as [= '`admin@example.com` or `member@example.com`' if authorization else '`user@example.com`' =] with the password `only-for-the-mock`.
+[%- endif %]
 
 ## Built with
 
@@ -41,6 +44,9 @@ authentication) offers on port 8000.
 | Server data | TanStack Query, zod |
 | Forms | React Hook Form, zod |
 | Tests | Vitest, Testing Library, MSW, Playwright, axe |
+[%- if observability %]
+| Telemetry | OpenTelemetry, web-vitals, [= 'Grafana with Tempo, Loki and Prometheus' if observability_engine == 'grafana' else 'Datadog' =] |
+[%- endif %]
 | Quality | Biome, TypeScript (strict), Knip, Steiger, size-limit, Trivy |
 
 ## Layout
@@ -55,11 +61,14 @@ src/
 ├── app/               # [= 'routes, router, providers, global styles' if framework == 'react' else 'providers, global styles' =]
 ├── pages/             # one slice per screen
 ├── widgets/           # large blocks shared by pages: the header
-├── features/          # what the user does: create-dummy, delete-dummy
-├── entities/          # what the business has: dummy
+├── features/          # what the user does: create-dummy, delete-dummy[= ', log-in…' if auth else '' =]
+├── entities/          # what the business has: dummy[= ', user' if auth else '' =]
 └── shared/            # UI kit, HTTP client, settings
 mocks/                 # the API this app expects, for the tests and for task run
 tests/  e2e/           # test helpers and architecture · browser tests
+[%- if observability %]
+observability/         # the OpenTelemetry Collector and [= 'Grafana' if observability_engine == 'grafana' else 'Datadog' =], for the local stack
+[%- endif %]
 docs/                  # architecture, development, operations
 ```
 

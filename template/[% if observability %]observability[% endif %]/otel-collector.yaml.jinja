@@ -1,0 +1,113 @@
+[%- set grafana = observability_engine == 'grafana' -%]
+# Receives OTLP from the browser (through the app, on /otlp)[= ' and from the Next.js server' if framework == 'next' else '' =]:
+#   traces -> [= 'Tempo' if grafana else 'Datadog APM' =]
+#   logs   -> [= 'Loki' if grafana else 'Datadog Logs' =]: web vitals and errors
+# and derives the metrics from both, so the browser does not have to send any.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        # Anyone who can open the app can send telemetry: keep what they can send small.
+        max_request_body_size: 2097152
+
+processors:
+  # Refuse data instead of running out of memory.
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  batch:
+    timeout: 5s
+[%- if grafana %]
+  # The connector counts what is new; Prometheus wants the total.
+  delta_to_cumulative: {}
+[%- endif %]
+
+connectors:
+  count:
+    logs:
+      browser.errors:
+        description: Errors that nobody caught
+        conditions:
+          - log.event_name == "browser.error"
+        attributes:
+          - key: exception.type
+          - key: route
+  signal_to_metrics:
+    logs:
+      - name: browser.web_vital.duration
+        description: How long LCP, INP, FCP and TTFB took
+        unit: ms
+        conditions:
+          - log.event_name == "browser.web_vital" and log.attributes["web_vital.name"] != "CLS"
+        include_resource_attributes: [{ key: service.name }]
+        attributes: [{ key: web_vital.name }, { key: route }]
+        histogram:
+          buckets: [50, 100, 200, 350, 500, 800, 1200, 1800, 2500, 4000, 8000]
+          value: Double(log.attributes["web_vital.value"])
+      - name: browser.layout_shift
+        description: How much the page moved while it loaded (CLS)
+        conditions:
+          - log.event_name == "browser.web_vital" and log.attributes["web_vital.name"] == "CLS"
+        include_resource_attributes: [{ key: service.name }]
+        attributes: [{ key: route }]
+        histogram:
+          buckets: [0.01, 0.025, 0.05, 0.1, 0.15, 0.25, 0.5, 1]
+          value: Double(log.attributes["web_vital.value"])
+    spans:
+      - name: browser.request.duration
+        description: Requests to the API, as the user waits for them
+        unit: ms
+        conditions:
+          - instrumentation_scope.name == "@opentelemetry/instrumentation-fetch"
+        include_resource_attributes: [{ key: service.name }]
+        attributes:
+          - key: http.request.method
+          - key: http.response.status_code
+            default_value: 0
+        histogram:
+          buckets: [25, 50, 100, 200, 350, 500, 1000, 2500, 5000, 10000]
+          value: Milliseconds(span.end_time - span.start_time)
+[%- if not grafana %]
+  # The request statistics of APM.
+  datadog/connector: {}
+[%- endif %]
+
+exporters:
+[%- if grafana %]
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+  # Prometheus reads it on :8889.
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_constant_labels:
+      included: ["service.name"]
+[%- else %]
+  datadog:
+    # A fixed host name: without one the collector probes the cloud providers for 30 s before it
+    # starts listening.
+    hostname: ${env:DD_HOSTNAME}
+    api:
+      key: ${env:DD_API_KEY}
+      site: ${env:DD_SITE}
+[%- endif %]
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [[= 'otlp_grpc/tempo' if grafana else 'datadog, datadog/connector' =], signal_to_metrics]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [[= 'otlp_http/loki' if grafana else 'datadog' =], signal_to_metrics, count]
+    metrics:
+      receivers: [otlp, signal_to_metrics, count[= '' if grafana else ', datadog/connector' =]]
+      processors: [memory_limiter, [= 'delta_to_cumulative, ' if grafana else '' =]batch]
+      exporters: [[= 'prometheus' if grafana else 'datadog' =]]

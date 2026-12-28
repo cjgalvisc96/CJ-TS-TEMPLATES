@@ -29,6 +29,10 @@ RUN apk upgrade --no-cache
 USER 101
 # Fills ${NGINX_LOCAL_RESOLVERS}, the DNS servers of the container.
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+[%- if observability %]
+# Empty: no telemetry until it says where the OpenTelemetry Collector is.
+ENV OTEL_EXPORTER_OTLP_ENDPOINT=""
+[%- endif %]
 COPY nginx/default.conf.template /etc/nginx/templates/
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

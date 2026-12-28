@@ -1,0 +1,12 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { REFRESH_COOKIE } from '@/shared/api';
+
+/**
+ * For a page that is only for users: anyone else logs in first, and comes back to `path`. It is a
+ * convenience, not the protection: the API checks the token of every request.
+ */
+export async function requireSession(path: string) {
+  if ((await cookies()).has(REFRESH_COOKIE)) return;
+  redirect(`/login?redirect=${encodeURIComponent(path)}`);
+}

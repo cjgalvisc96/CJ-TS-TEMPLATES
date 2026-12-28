@@ -8,8 +8,8 @@ the ones below it.
 flowchart TD
     A["app — routes, providers, styles"] --> P["pages — one per screen"]
     P --> W["widgets — header"]
-    W --> F["features — create-dummy, delete-dummy"]
-    F --> E["entities — dummy"]
+    W --> F["features — create-dummy, delete-dummy[= ', log-in, log-out, register' if auth else '' =]"]
+    F --> E["entities — dummy[= ', user' if auth else '' =]"]
     E --> S["shared — UI kit, HTTP client, settings"]
 ```
 
@@ -57,6 +57,41 @@ There is no global store, because nothing needs one.
 
 Every answer of the API is checked against a zod schema, so a broken contract fails where the data
 enters, with a message that says which field is wrong.
+[%- if auth %]
+
+## Session
+
+The API gives two tokens at login: an access token that lives for minutes, and a refresh token that
+gets new ones.
+[%- if framework == 'react' %] `shared/api/tokens.ts` keeps the first in memory and the second in `localStorage`, so a
+reload does not log the user out. `shared/api/http.ts` adds the access token to every request, renews
+it when it is rejected, and repeats the request once.
+
+A script injected into the page could read `localStorage`. The Content-Security-Policy, which only
+runs scripts of the app's own origin, is what prevents that: do not loosen it. If the risk is not
+acceptable, the API has to keep the tokens in `HttpOnly` cookies.
+[%- else %] The browser never sees either of them: `app/api/session` puts them in `HttpOnly` cookies, and
+`proxy.ts` turns the cookie into the `Authorization` header of each request to the API. It also renews
+the access token when its cookie is gone.
+[%- endif %]
+
+When a request finds that the session is over, `src/app` sends the user to `/login`, and back to where
+they were afterwards. A route is only for users when it calls [= '`requireUser` in `beforeLoad`' if framework == 'react' else '`requireSession`' =].
+[%- if authorization %]
+
+`entities/user/model/permissions.ts` says what each role may do, and `useCan('dummies:delete')`
+decides whether to show something. It repeats what the API defines, so change both together.
+[%- endif %] This
+decides what to show. The protection is in the API, which checks every request.
+[%- endif %]
+[%- if observability %]
+
+## Telemetry
+
+`shared/telemetry` sends the browser's traces, web vitals and errors, in production builds only. Its code loads after the
+first render, so it does not delay it: what the page requests before that is not traced. See
+[operations](operations.md#telemetry).
+[%- endif %]
 [%- if framework == 'next' %]
 
 ## Server rendering

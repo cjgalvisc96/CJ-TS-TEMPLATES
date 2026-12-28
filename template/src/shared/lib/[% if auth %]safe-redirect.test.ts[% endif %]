@@ -1,0 +1,13 @@
+import { expect, it } from 'vitest';
+import { safeRedirect } from './safe-redirect';
+
+it.each(['/dummies', '/dummies?page=2#end'])('accepts the path %s', (path) => {
+  expect(safeRedirect(path)).toBe(path);
+});
+
+it.each([undefined, '', 'dummies', '//evil.example', '/\\evil.example', '/\t/evil.example', '//', 'https://evil.example', 'javascript:alert(1)'])(
+  'goes to the start instead of %j',
+  (target) => {
+    expect(safeRedirect(target)).toBe('/');
+  },
+);

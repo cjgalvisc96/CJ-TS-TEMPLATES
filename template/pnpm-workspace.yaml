@@ -1,2 +1,0 @@
-# Versions younger than a week are not installed: most malicious releases are caught by then.
-minimumReleaseAge: 10080

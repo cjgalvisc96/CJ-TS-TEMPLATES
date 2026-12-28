@@ -1,0 +1,53 @@
+/** `task observability:check`: waits until what a visit sent has arrived where it is kept. */
+import { setTimeout as sleep } from 'node:timers/promises';
+
+[% if observability_engine == 'grafana' -%]
+const grafana = `http://localhost:${process.env.HOST_GRAFANA_PORT || 3001}/api/datasources/proxy/uid`;
+const service = '[= app_name =]-browser';
+
+// Each address answers with something longer than an empty result once there is data.
+const checks: Record<string, { url: string; found: RegExp }> = {
+  Traces: {
+    url: `${grafana}/tempo/api/search?q=${encodeURIComponent(`{resource.service.name="${service}"}`)}`,
+    found: /"traceID"/,
+  },
+  Logs: {
+    url: `${grafana}/loki/loki/api/v1/query_range?query=${encodeURIComponent(`{service_name="${service}"}`)}`,
+    found: /"stream":/,
+  },
+  ...Object.fromEntries(
+    ['web_vital_duration_milliseconds_count', 'request_duration_milliseconds_count', 'errors_total'].map(
+      (metric) => [
+        `Metric browser_${metric}`,
+        { url: `${grafana}/prometheus/api/v1/query?query=browser_${metric}`, found: /"metric":/ },
+      ],
+    ),
+  ),
+};
+[%- else -%]
+const intake = `http://localhost:${process.env.HOST_FAKEINTAKE_PORT || 8090}/fakeintake`;
+
+const checks: Record<string, { url: string; found: RegExp }> = {
+  Traces: { url: `${intake}/routestats`, found: /"\/api\/v0\.2\/traces"/ },
+  Metrics: { url: `${intake}/routestats`, found: /"\/api\/v2\/series"/ },
+  Logs: { url: `${intake}/routestats`, found: /"\/api\/v2\/logs"/ },
+};
+[%- endif %]
+
+async function arrived({ url, found }: { url: string; found: RegExp }) {
+  for (let attempt = 0; attempt < 45; attempt++) {
+    const answer = await fetch(url).then((response) => response.text(), () => '');
+    if (found.test(answer)) return true;
+    await sleep(2000);
+  }
+  return false;
+}
+
+const results = await Promise.all(
+  Object.entries(checks).map(async ([name, check]) => ({ name, ok: await arrived(check) })),
+);
+for (const { name, ok } of results) console.log(`${ok ? 'ok     ' : 'MISSING'}  ${name}`);
+if (results.some(({ ok }) => !ok)) {
+  console.error('Not everything arrived. Look at the logs: task [= container =]:logs');
+  process.exitCode = 1;
+}

@@ -1,0 +1,112 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { [= 'admin, member, PASSWORD' if authorization else 'PASSWORD, user' =] } from '../mocks/auth-handlers';
+import { logIn } from './log-in';
+
+[% set someone = 'admin' if authorization else 'user' -%]
+test('asks a visitor to log in, and then shows the page they wanted', async ({ page }) => {
+  await page.goto('/dummies?page=2');
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+
+  await page.getByLabel('Email').fill([= someone =].email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+
+  await expect(page).toHaveURL('/dummies?page=2');
+  await expect(page.getByText(/^Page 2 of/)).toBeVisible();
+});
+
+test('says when the password is wrong', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill([= someone =].email);
+  await page.getByLabel('Password').fill('wrong');
+  await page.getByRole('button', { name: 'Log in' }).click();
+
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Wrong email or password');
+});
+
+test('does not send the user to another site', async ({ page, baseURL }) => {
+  await page.goto('/login?redirect=//example.com');
+  await page.getByLabel('Email').fill([= someone =].email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Log in' }).click();
+
+  await expect(page).toHaveURL(`${baseURL}/`);
+});
+
+test('creates an account and logs in with it', async ({ page }) => {
+  const email = `${crypto.randomUUID()}@example.com`;
+  await page.goto('/register');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel(/^Password/).fill('a long password');
+  await page.getByRole('button', { name: 'Create the account' }).click();
+
+  await expect(page.getByText(email)).toBeVisible();
+});
+
+test('stays logged in after the access token is gone', async ({ page[= ', context' if framework == 'next' else '' =] }) => {
+  await logIn(page);
+[%- if framework == 'next' %]
+  await context.clearCookies({ name: 'access-token' });
+[%- endif %]
+  // [= 'The access token lives in memory: a new page has none' if framework == 'react' else 'As when it expires' =].
+  await page.goto('/dummies');
+
+  await expect(page.getByText(/^Page 1 of/)).toBeVisible();
+});
+
+test('logs out', async ({ page }) => {
+  await logIn(page);
+  await page.getByRole('button', { name: 'Log out' }).click();
+  await expect(page).toHaveURL('/login');
+
+  await page.goto('/dummies');
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+});
+
+test('goes to the login when the session is over', async ({ page[= ', context' if framework == 'next' else '' =] }) => {
+  await logIn(page);
+[%- if framework == 'react' %]
+  await page.evaluate(() => localStorage.setItem('refresh-token', 'refresh:nobody@example.com'));
+[%- else %]
+  const { origin } = new URL(page.url());
+  await context.addCookies([{ name: 'access-token', value: 'revoked', url: origin }]);
+[%- endif %]
+  await page.goto('/dummies');
+
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+  await logIn(page);
+});
+[%- if framework == 'next' %]
+
+test('keeps the tokens away from scripts', async ({ page, context }) => {
+  await logIn(page);
+
+  expect(await page.evaluate(() => document.cookie + JSON.stringify(localStorage))).toBe('{}');
+  expect((await context.cookies()).map(({ name, httpOnly }) => ({ name, httpOnly }))).toEqual(
+    expect.arrayContaining([
+      { name: 'access-token', httpOnly: true },
+      { name: 'refresh-token', httpOnly: true },
+    ]),
+  );
+});
+[%- endif %]
+[%- if authorization %]
+
+test('offers to delete only to who may do it', async ({ page }) => {
+  await logIn(page, member.email);
+  await page.goto('/dummies');
+  await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible();
+
+  await expect(page.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+});
+[%- endif %]
+
+for (const path of ['/login', '/register']) {
+  test(`has no accessibility violations (${path})`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole('form')).toBeVisible();
+
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}

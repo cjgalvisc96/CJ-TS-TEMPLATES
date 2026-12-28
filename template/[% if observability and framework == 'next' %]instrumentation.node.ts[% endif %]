@@ -1,0 +1,11 @@
+import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
+import { resourceFromAttributes } from '@opentelemetry/resources';
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { APP_NAME } from '@/shared/config';
+
+// Next.js creates the spans of what it renders; this sends them to OTEL_EXPORTER_OTLP_ENDPOINT, and
+// adds the requests to the API, which carry the trace on to the backend.
+new NodeSDK({
+  resource: resourceFromAttributes({ 'service.name': `${APP_NAME}-server` }),
+  instrumentations: [new UndiciInstrumentation()],
+}).start();

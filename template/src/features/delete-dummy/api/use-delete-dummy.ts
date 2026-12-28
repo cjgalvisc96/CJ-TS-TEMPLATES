@@ -7,7 +7,7 @@ export function useDeleteDummy() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      request(z.undefined(), `/dummies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+      request(z.undefined(), `/v1/dummies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: dummyQueries.all() }),
   });
 }

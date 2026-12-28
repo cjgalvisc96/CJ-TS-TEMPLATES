@@ -11,7 +11,7 @@ export const dummyQueries = {
     queryOptions({
       queryKey: [...dummyQueries.all(), 'list', page],
       queryFn: ({ signal }) =>
-        request(paginated(dummySchema), '/dummies', {
+        request(paginated(dummySchema), '/v1/dummies', {
           query: { limit: DUMMIES_PER_PAGE, offset: (page - 1) * DUMMIES_PER_PAGE },
           signal,
         }),

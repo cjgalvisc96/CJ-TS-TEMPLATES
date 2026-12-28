@@ -1,0 +1,10 @@
+# Merged over otel-collector.yaml when DD_SIMULATE=true: the same pipelines, sent to the local fake
+# Datadog instead of the real one.
+exporters:
+  datadog:
+    metrics:
+      endpoint: http://fakeintake:80
+    traces:
+      endpoint: http://fakeintake:80
+    logs:
+      endpoint: http://fakeintake:80

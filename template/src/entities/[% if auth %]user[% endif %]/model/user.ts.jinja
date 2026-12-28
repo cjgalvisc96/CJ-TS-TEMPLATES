@@ -1,0 +1,16 @@
+import { z } from 'zod';
+[% if authorization %]
+const roleSchema = z.enum(['admin', 'member']);
+[% endif %]
+export const userSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+[%- if authorization %]
+  role: roleSchema,
+[%- endif %]
+});
+
+export type User = z.infer<typeof userSchema>;
+[%- if authorization %]
+export type Role = User['role'];
+[%- endif %]

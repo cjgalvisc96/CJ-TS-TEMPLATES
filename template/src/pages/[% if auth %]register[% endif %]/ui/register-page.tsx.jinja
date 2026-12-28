@@ -1,0 +1,25 @@
+[% if framework == 'next' %]'use client';
+
+import Link from 'next/link';
+[% else %]import { Link } from '@tanstack/react-router';
+[% endif %]import { RegisterForm } from '@/features/register';
+import { restartAt, safeRedirect } from '@/shared/lib';
+
+/** `redirect` is the page the user wanted, taken from the URL. */
+export function RegisterPage({ redirect }: { redirect?: string | undefined }) {
+  return (
+    <main className="mx-auto flex max-w-sm flex-col gap-6 px-4 py-16">
+      <h1 className="text-3xl font-semibold tracking-tight">Create an account</h1>
+      <RegisterForm onSuccess={() => restartAt(safeRedirect(redirect))} />
+      <p className="text-muted text-sm">
+        Already have one?{' '}
+        <Link
+          [= "href={{ pathname: '/login', query: redirect ? { redirect } : {} }}" if framework == 'next' else 'to="/login" search={{ redirect }}' =]
+          className="text-primary underline"
+        >
+          Log in
+        </Link>
+      </p>
+    </main>
+  );
+}

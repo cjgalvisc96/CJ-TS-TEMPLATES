@@ -32,6 +32,7 @@ export function CreateDummyForm() {
         />
       </div>
       {createDummy.isError && <Alert>Could not create it: {createDummy.error.message}</Alert>}
+      {createDummy.isSuccess && <p role="status">Created “{createDummy.data.name}”.</p>}
       <Button type="submit" disabled={createDummy.isPending} className="self-start">
         {createDummy.isPending ? 'Creating…' : 'Create'}
       </Button>

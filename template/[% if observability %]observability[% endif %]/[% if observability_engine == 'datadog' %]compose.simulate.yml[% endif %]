@@ -1,0 +1,13 @@
+# Added when DD_SIMULATE=true in .env: fakeintake, Datadog's own test double, records every request
+# the collector would send to Datadog. No account is needed.
+services:
+  otel-collector:
+    command: ["--config=/etc/otel-collector.yaml", "--config=/etc/otel-collector.simulate.yaml"]
+    volumes:
+      - ./observability/otel-collector.simulate.yaml:/etc/otel-collector.simulate.yaml:ro
+    depends_on: [fakeintake]
+
+  fakeintake:
+    image: docker.io/datadog/fakeintake:latest
+    ports:
+      - "127.0.0.1:${HOST_FAKEINTAKE_PORT:-8090}:80"

@@ -19,6 +19,9 @@ pnpm needs no installation: the tasks fetch the version of `package.json`. To ad
 `mocks/handlers.ts` describes the API this app expects, once, for everything that needs one:
 `task run`, the component tests and the end-to-end tests. It keeps its data in memory, so restarting
 it starts over.
+[%- if auth %] Its users are in `mocks/auth-handlers.ts`: [= '`admin@example.com` and `member@example.com`' if authorization else '`user@example.com`' =], with the password
+`only-for-the-mock`.
+[%- endif %]
 
 ## Tests
 

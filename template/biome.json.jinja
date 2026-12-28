@@ -24,7 +24,7 @@
   },
   "overrides": [
     {
-      "includes": [[= '"src/app/routes/**", ' if framework == 'react' else '' =]"mocks/server.ts", ".harness/hooks/**"],
+      "includes": [[= '"src/app/routes/**", ' if framework == 'react' else '' =][= '"observability/check.ts", ' if observability else '' =]"mocks/server.ts", ".harness/hooks/**"],
       "linter": {
         "rules": { "suspicious": { "noConsole": "off" }, "style": { "useFilenamingConvention": "off" } }
       }

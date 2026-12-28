@@ -16,7 +16,7 @@ describe('request', () => {
     );
     const schema = z.object({ page: z.string(), body: z.object({ a: z.number() }) });
 
-    const answer = await request(schema, '/echo', {
+    const answer = await request(schema, '/v1/echo', {
       method: 'POST',
       query: { page: 2 },
       body: { a: 1 },
@@ -29,7 +29,7 @@ describe('request', () => {
   it('rejects an answer that breaks the contract', async () => {
     server.use(http.get('*/api/v1/thing', () => HttpResponse.json({ id: 1 })));
 
-    await expect(request(z.object({ id: z.string() }), '/thing')).rejects.toThrow(z.ZodError);
+    await expect(request(z.object({ id: z.string() }), '/v1/thing')).rejects.toThrow(z.ZodError);
   });
 
   it('turns an error answer into an ApiError with the detail of the API', async () => {
@@ -37,7 +37,7 @@ describe('request', () => {
       http.get('*/api/v1/thing', () => HttpResponse.json({ detail: 'Gone' }, { status: 404 })),
     );
 
-    await expect(request(z.unknown(), '/thing')).rejects.toMatchObject({
+    await expect(request(z.unknown(), '/v1/thing')).rejects.toMatchObject({
       name: 'ApiError',
       status: 404,
       message: 'Gone',
@@ -47,7 +47,7 @@ describe('request', () => {
   it('survives an error answer that is not JSON', async () => {
     server.use(http.get('*/api/v1/thing', () => new HttpResponse('<html>', { status: 502 })));
 
-    await expect(request(z.unknown(), '/thing')).rejects.toMatchObject({
+    await expect(request(z.unknown(), '/v1/thing')).rejects.toMatchObject({
       status: 502,
       message: 'The API answered 502',
     });
@@ -59,7 +59,7 @@ describe('request', () => {
     vi.stubEnv('API_URL', 'http://backend:9000');
     vi.stubGlobal('window', undefined);
     try {
-      await expect(request(z.string(), '/thing')).resolves.toBe('direct');
+      await expect(request(z.string(), '/v1/thing'[= ', { anonymous: true }' if auth else '' =])).resolves.toBe('direct');
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();

@@ -1,0 +1,21 @@
+/** An answer of the API with an error status. A network failure is not one. */
+export class ApiError extends Error {
+  override name = 'ApiError';
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+[%- if auth %]
+
+/** The user has to log in: there is no session, or it is over. */
+export class SessionExpiredError extends ApiError {
+  override name = 'SessionExpiredError';
+
+  constructor() {
+    super(401, 'Log in to continue');
+  }
+}
+[%- endif %]

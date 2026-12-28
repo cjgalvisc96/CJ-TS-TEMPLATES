@@ -1,0 +1,30 @@
+import { screen, waitFor } from '@testing-library/react';
+import { HttpResponse, http } from 'msw';
+import { expect, it } from 'vitest';
+import { renderApp } from '../../../../tests/render';
+import { server } from '../../../../tests/server';
+import { LogInPage } from './log-in-page';
+
+it('remembers the wanted page on the way to the other form', async () => {
+  renderApp(<LogInPage redirect="/dummies" />);
+
+  expect(await screen.findByRole('link', { name: 'Create one' })).toHaveAttribute(
+    'href',
+    '/register?redirect=%2Fdummies',
+  );
+});
+
+it('goes to the wanted page after logging in', async () => {
+  server.use(
+    http.post('[= '*/api/v1/auth/token' if framework == 'react' else '*/api/session' =]', () =>
+      [= "HttpResponse.json({ access_token: 'a', refresh_token: 'r' })" if framework == 'react' else 'new HttpResponse(null, { status: 204 })' =],
+    ),
+  );
+  // Only the hash changes: jsdom cannot load another page.
+  const user = renderApp(<LogInPage redirect="/#wanted" />);
+
+  await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
+  await user.type(screen.getByLabelText('Password'), 'secret{Enter}');
+
+  await waitFor(() => expect(window.location.hash).toBe('#wanted'));
+});

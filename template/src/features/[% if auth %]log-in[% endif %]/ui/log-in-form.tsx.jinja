@@ -1,0 +1,44 @@
+[% if framework == 'next' %]'use client';
+
+[% endif %]import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { type Credentials, logIn } from '@/entities/user';
+import { Alert, Button, TextField } from '@/shared/ui';
+import { logInSchema } from '../model/schema';
+
+export function LogInForm({ onSuccess }: { onSuccess: () => void }) {
+  const mutation = useMutation({ mutationFn: logIn, onSuccess });
+  const { register, handleSubmit, formState } = useForm<Credentials>({
+    resolver: zodResolver(logInSchema),
+    defaultValues: { email: '', password: '' },
+  });
+
+  return (
+    <form
+      onSubmit={handleSubmit((credentials) => mutation.mutate(credentials))}
+      noValidate
+      aria-label="Log in"
+      className="flex flex-col gap-4"
+    >
+      <TextField
+        label="Email"
+        type="email"
+        autoComplete="username"
+        error={formState.errors.email?.message}
+        {...register('email')}
+      />
+      <TextField
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        error={formState.errors.password?.message}
+        {...register('password')}
+      />
+      {mutation.isError && <Alert>Could not log in: {mutation.error.message}</Alert>}
+      <Button type="submit" disabled={mutation.isPending}>
+        {mutation.isPending ? 'Logging in…' : 'Log in'}
+      </Button>
+    </form>
+  );
+}

@@ -1,0 +1,11 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { redirect } from '@tanstack/react-router';
+import { userQueries } from '@/entities/user';
+
+type Guarded = { context: { queryClient: QueryClient }; location: { href: string } };
+
+/** `beforeLoad` of a route that is only for users: anyone else logs in first, and comes back. */
+export async function requireUser({ context, location }: Guarded) {
+  if (await context.queryClient.fetchQuery(userQueries.current())) return;
+  throw redirect({ to: '/login', search: { redirect: location.href } });
+}

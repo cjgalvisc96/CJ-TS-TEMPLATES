@@ -17,8 +17,14 @@ them on port 8080, as a non-root user, and forwards `/api`.
 | Setting | |
 |---|---|
 | `API_URL` | Where `/api` is forwarded: scheme and host, with no path and no final slash[= '. Required' if framework == 'react' else '. Default: `http://localhost:8000`' =] |
+[%- if observability %]
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | The OpenTelemetry Collector, over HTTP: `http://collector:4318`. Without it, telemetry is dropped |
+[%- endif %]
 
-It is read when the container [= 'starts' if framework == 'react' else 'runs' =], so the image that was tested is the one that is released.
+[= 'They are' if observability else 'It is' =] read when the container [= 'starts' if framework == 'react' else 'runs' =], so the image that was tested is the one that is released.
+[%- if auth and framework == 'next' %]
+Serve it over HTTPS: browsers only accept the cookies of the session there, or on `localhost`.
+[%- endif %]
 Everything in the JavaScript bundle is public: never put a secret there.
 [%- if framework == 'react' %] nginx looks the name up in DNS, not in
 `/etc/hosts`.
@@ -36,6 +42,47 @@ Everything in the JavaScript bundle is public: never put a secret there.
 | `task [= container =]:smoke` | Check `/healthz`, a page and the API through the app |
 | `task [= container =]:logs` | Tail the logs |
 | `task [= container =]:prune` | Remove the project's containers and images |
+[%- if observability %]
+| `task observability:check` | Visit the app and check that its telemetry arrives |
+
+## Telemetry
+
+```mermaid
+flowchart LR
+    B["browser"] -->|"/otlp, same origin"| A["[= 'nginx' if framework == 'react' else 'proxy.ts' =]"]
+    A -->|OTEL_EXPORTER_OTLP_ENDPOINT| C["OpenTelemetry Collector"]
+[%- if framework == 'next' %]
+    N["Next.js server"] --> C
+[%- endif %]
+[%- if observability_engine == 'grafana' %]
+    C --> T["Tempo: traces"] & L["Loki: vitals and errors"] & P["Prometheus: metrics"]
+    T & L & P --> G["Grafana"]
+[%- else %]
+    C --> D["Datadog"]
+[%- endif %]
+```
+
+| What | From |
+|---|---|
+| Traces | the load of each page and each request to the API, which carries `traceparent`, so the spans of the backend join them[= '; what the server renders and requests' if framework == 'next' else '' =] |
+| Logs | web vitals (LCP, INP, CLS, FCP, TTFB) and errors that nobody caught |
+| Metrics | the collector derives them: `browser.web_vital.duration`, `browser.layout_shift`, `browser.errors`, `browser.request.duration` |
+
+`service.name` is `[= app_name =]-browser`[= ' or `' ~ app_name ~ '-server`' if framework == 'next' else '' =]. Routes are sent without their ids (`/orders/:id`).
+
+[% if observability_engine == 'grafana' -%]
+`task [= container =]:up` also starts the collector and Grafana, on http://localhost:3001, with the *Frontend*
+dashboard. Nothing is kept when the containers are removed: it is for development.
+[%- else -%]
+`task [= container =]:up` also starts the collector. With `DD_SIMULATE=true` in `.env` it sends everything to a fake
+Datadog, so no account is needed. For the real one, set it to `false` and fill in `DD_API_KEY` and `DD_SITE`.
+[%- endif %]
+`task observability:check` visits the app and tells whether its telemetry arrived.
+
+Anyone who can open the app can also send telemetry to `/otlp`, as with any monitoring in a browser. The
+size of a request is limited; limit how many are accepted in the load balancer. Stack traces point into the
+minified bundle: upload source maps to [= 'your error tracker' if observability_engine == 'grafana' else 'Datadog' =] to read them, and do not publish them.
+[%- endif %]
 
 ## Security headers
 

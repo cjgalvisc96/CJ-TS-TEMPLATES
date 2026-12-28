@@ -5,7 +5,7 @@ description: >-
   CJ-TS-TEMPLATES Copier template, into a new directory or a freshly created repository. Use when
   the user asks to create, generate, scaffold or bootstrap a new frontend, web app or UI project from
   the template, e.g. `/create-frontend-app APP=my-app` or `/create-frontend-app APP=my-app FRAMEWORK=next`.
-argument-hint: APP=<name> [FRAMEWORK=react|next] [NODE_VERSION=24|26] [GIT_REPO=github|gitlab] [CONTAINER=docker|podman] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
+argument-hint: APP=<name> [FRAMEWORK=react|next] [NODE_VERSION=24|26] [AUTH=true] [AUTHORIZATION=true] [OBSERVABILITY=true] [OBSERVABILITY_ENGINE=datadog|grafana] [GIT_REPO=github|gitlab] [CONTAINER=docker|podman] [DEST=<dir>] [DESCRIPTION="<text>"] [SETUP=false]
 ---
 
 # Skill: Create a Frontend App
@@ -23,6 +23,10 @@ Arguments: `$ARGUMENTS`
 | `APP` | Application name in kebab-case (`my-app`). **Required.** |
 | `FRAMEWORK` | `react` (a single-page app: Vite, TanStack Router) or `next` (server rendering: Next.js App Router). Default: `react`. |
 | `NODE_VERSION` | `24` or `26`. Default: `24`. |
+| `AUTH` | `true` or `false`: registration, login, logout and pages only for users. Default: `false`. |
+| `AUTHORIZATION` | `true` or `false`: roles that decide what each user is offered; needs `AUTH=true`. Default: `false`. |
+| `OBSERVABILITY` | `true` or `false`: OpenTelemetry traces, web vitals and errors from the browser. Default: `false`. |
+| `OBSERVABILITY_ENGINE` | `datadog` or `grafana`: where telemetry goes. Default: `datadog`. |
 | `GIT_REPO` | `github` or `gitlab`: which CI pipeline is generated. Default: `gitlab`. |
 | `CONTAINER` | `docker` or `podman`: engine used by the local stack. Default: `docker`. |
 | `DEST` | Project directory. Default: see step 2. |
@@ -37,6 +41,8 @@ Arguments: `$ARGUMENTS`
   when the request needs search engines to index the content or pages rendered on the server.
 - If the request was phrased in prose ("create a next app called billing-web"), translate it
   into the variables above. Only these two frameworks exist: for any other, say so and stop.
+- `AUTHORIZATION=true` needs `AUTH=true`: a role belongs to a user. If only roles were asked for, set both
+  and say so.
 - `APP` must match `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. If the user gave something else
   (`My App`, `my_app`), propose the kebab-case form and confirm before continuing.
 
@@ -64,7 +70,8 @@ uvx --from 'copier>=9.5,<10' copier copy --trust --defaults --overwrite \
   gh:cjgalvisc96/CJ-TS-TEMPLATES <DEST>
 ```
 
-- Add `-d node_version=…`, `-d git_repo=…`, `-d container=…` and `-d description="…"` when given. If
+- Add `-d node_version=…`, `-d auth=…`, `-d authorization=…`, `-d observability=…`,
+  `-d observability_engine=…`, `-d git_repo=…`, `-d container=…` and `-d description="…"` when given. If
   the destination is a clone whose `origin` remote is on GitHub and no `GIT_REPO` was given, suggest
   `github`.
 - Prefix the command with `SETUP=false ` when the user asked for files only.
@@ -97,6 +104,8 @@ task run            # http://localhost:3000, with hot reload and a mock API
 task test:e2e       # the production build in a real browser
 task                # every task
 ```
+
+With `AUTH=true`, say which users the mock API has (`README.md` of the project).
 
 Mention that `dummy` is an example slice to copy, rename or delete, that `task run:live` uses the
 real API at `API_URL` (`.env`), that the project carries its own agent harness (`.harness/`, linked

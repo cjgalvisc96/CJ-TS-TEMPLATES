@@ -1,0 +1,15 @@
+[% if framework == 'next' %]'use client';
+
+[% endif %]import { useMutation } from '@tanstack/react-query';
+import { logOut } from '@/entities/user';
+import { Button } from '@/shared/ui';
+
+export function LogOutButton({ onSuccess }: { onSuccess: () => void }) {
+  const mutation = useMutation({ mutationFn: logOut, onSuccess });
+
+  return (
+    <Button variant="secondary" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+      Log out
+    </Button>
+  );
+}

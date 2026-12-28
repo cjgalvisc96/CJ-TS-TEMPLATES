@@ -1,0 +1,7 @@
+/**
+ * Goes to a path after the user changed. It loads the page anew, so nothing that was loaded for the
+ * user before is left in memory.
+ */
+export function restartAt(path: string) {
+  window.location.assign(path);
+}

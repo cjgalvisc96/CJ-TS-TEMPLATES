@@ -20,6 +20,10 @@ tasks:
       APP             application name in kebab-case (required)
       FRAMEWORK       react: a single-page app on Vite; next: server rendering (default: react)
       NODE_VERSION    24 | 26 (default: 24)
+      AUTH            true | false: registration, login and pages only for users (default: false)
+      AUTHORIZATION   true | false: show only what each role may do; needs AUTH=true (default: false)
+      OBSERVABILITY   true | false: traces, web vitals and errors from the browser (default: false)
+      OBSERVABILITY_ENGINE  datadog | grafana: where telemetry goes (default: datadog)
       GIT_REPO        github | gitlab: which CI pipeline to generate (default: gitlab)
       CONTAINER       docker | podman: engine used by the local stack (default: docker)
       OUTPUT          parent directory; the project goes in OUTPUT/APP (default: next to this repo)
@@ -34,6 +38,10 @@ tasks:
       NODE_VERSION: "{{.NODE_VERSION}}"
       GIT_REPO: "{{.GIT_REPO}}"
       CONTAINER: "{{.CONTAINER}}"
+      AUTH: "{{.AUTH}}"
+      AUTHORIZATION: "{{.AUTHORIZATION}}"
+      OBSERVABILITY: "{{.OBSERVABILITY}}"
+      OBSERVABILITY_ENGINE: "{{.OBSERVABILITY_ENGINE}}"
       OUTPUT: "{{.OUTPUT}}"
       DEST: "{{.DEST}}"
       DESCRIPTION: "{{.DESCRIPTION}}"
@@ -49,6 +57,10 @@ tasks:
       NODE_VERSION: "{{.NODE_VERSION}}"
       GIT_REPO: "{{.GIT_REPO}}"
       CONTAINER: "{{.CONTAINER}}"
+      AUTH: "{{.AUTH}}"
+      AUTHORIZATION: "{{.AUTHORIZATION}}"
+      OBSERVABILITY: "{{.OBSERVABILITY}}"
+      OBSERVABILITY_ENGINE: "{{.OBSERVABILITY_ENGINE}}"
     cmds:
       - ./scripts/test-template.sh
 
@@ -58,6 +70,10 @@ tasks:
       FRAMEWORK: "{{.FRAMEWORK}}"
       NODE_VERSION: "{{.NODE_VERSION}}"
       CONTAINER: "{{.CONTAINER}}"
+      AUTH: "{{.AUTH}}"
+      AUTHORIZATION: "{{.AUTHORIZATION}}"
+      OBSERVABILITY: "{{.OBSERVABILITY}}"
+      OBSERVABILITY_ENGINE: "{{.OBSERVABILITY_ENGINE}}"
       HOST_PORT: "{{.HOST_PORT}}"
     cmds:
       - ./scripts/test-stack.sh

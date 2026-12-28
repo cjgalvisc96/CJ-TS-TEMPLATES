@@ -1,0 +1,36 @@
+import { screen, waitFor } from '@testing-library/react';
+[%- if framework == 'next' %]
+import { HttpResponse, http } from 'msw';
+[%- endif %]
+import { expect, it, vi } from 'vitest';
+[%- if framework == 'react' %]
+import { tokenStore } from '@/shared/api';
+[%- endif %]
+import { renderApp } from '../../../../tests/render';
+[%- if framework == 'next' %]
+import { server } from '../../../../tests/server';
+[%- endif %]
+import { LogOutButton } from './log-out-button';
+
+it('ends the session', async () => {
+[%- if framework == 'next' %]
+  const ended = vi.fn();
+  server.use(
+    http.delete('*/api/session', () => {
+      ended();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+[%- endif %]
+  const onSuccess = vi.fn();
+  const user = renderApp(<LogOutButton onSuccess={onSuccess} />);
+
+  await user.click(await screen.findByRole('button', { name: 'Log out' }));
+
+  await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+[%- if framework == 'react' %]
+  expect(tokenStore.refresh()).toBeNull();
+[%- else %]
+  expect(ended).toHaveBeenCalledOnce();
+[%- endif %]
+});

@@ -24,6 +24,24 @@
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.24",
+[%- if observability %]
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/core": "3.2.0",
+    "@opentelemetry/exporter-logs-otlp-http": "0.303.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
+    "@opentelemetry/instrumentation": "0.303.0",
+    "@opentelemetry/instrumentation-document-load": "0.72.0",
+    "@opentelemetry/instrumentation-fetch": "0.303.0",
+[%- if framework == 'next' %]
+    "@opentelemetry/instrumentation-undici": "0.37.0",
+[%- endif %]
+    "@opentelemetry/resources": "3.2.0",
+    "@opentelemetry/sdk-logs": "3.2.0",
+[%- if framework == 'next' %]
+    "@opentelemetry/sdk-node": "0.303.0",
+[%- endif %]
+    "@opentelemetry/sdk-trace": "3.2.0",
+[%- endif %]
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-query-devtools": "5.108.9",
 [%- if framework == 'react' %]
@@ -38,6 +56,9 @@
     "react-dom": "19.3.1",
     "react-hook-form": "7.94.0",
     "tailwind-merge": "3.7.3",
+[%- if observability %]
+    "web-vitals": "6.2.3",
+[%- endif %]
     "zod": "4.6.7"
   },
   "devDependencies": {

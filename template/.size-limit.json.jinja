@@ -3,7 +3,7 @@
     "name": "JavaScript (all chunks, gzip)",
     "path": "[= 'dist/assets/*.js' if framework == 'react' else '.next/static/chunks/**/*.js' =]",
     "gzip": true,
-    "limit": "[= '200 kB' if framework == 'react' else '400 kB' =]"
+    "limit": "[= (200 if framework == 'react' else 400) + (20 if auth else 0) + (40 if observability else 0) =] kB"
   },
   {
     "name": "CSS (gzip)",

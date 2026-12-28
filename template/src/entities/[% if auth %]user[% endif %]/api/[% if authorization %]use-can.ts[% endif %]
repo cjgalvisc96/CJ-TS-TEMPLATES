@@ -1,0 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
+import { can, type Permission } from '../model/permissions';
+import { userQueries } from './user-queries';
+
+/** Whether to show the current user something that needs `permission`. */
+export function useCan(permission: Permission) {
+  const { data: user } = useQuery(userQueries.current());
+  return can(user, permission);
+}

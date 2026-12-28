@@ -31,7 +31,12 @@ export default defineConfig({
 [%- else %]
           command: `./node_modules/.bin/next start --port ${port}`,
 [%- endif %]
-          env: { API_URL: `http://localhost:${mockPort}` },
+          env: {
+            API_URL: `http://localhost:${mockPort}`,
+[%- if observability %]
+            OTEL_EXPORTER_OTLP_ENDPOINT: `http://localhost:${mockPort}`,
+[%- endif %]
+          },
           url: baseURL,
           reuseExistingServer: false,
         },

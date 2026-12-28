@@ -78,6 +78,35 @@ node_version:
     - "26"
   default: "24"
 
+auth:
+  type: bool
+  help: Login — registration, login, logout and pages only for users, against the API of CJ-PY-TEMPLATES
+  default: false
+
+authorization:
+  type: bool
+  help: Roles — show each user only what their role may do
+  default: false
+  when: "[= auth =]"
+
+observability:
+  type: bool
+  help: >-
+    Observability — traces, web vitals and errors from the browser (and the Next.js server),
+    through an OpenTelemetry Collector
+  default: false
+
+observability_engine:
+  type: str
+  help: >-
+    Where telemetry goes — datadog: the collector forwards to Datadog (needs an API key);
+    grafana: a local Tempo, Prometheus, Loki and Grafana stack
+  choices:
+    Datadog: datadog
+    Grafana: grafana
+  default: datadog
+  when: "[= observability =]"
+
 container:
   type: str
   help: Container engine used by the local stack

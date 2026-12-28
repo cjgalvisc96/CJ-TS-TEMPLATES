@@ -1,0 +1,30 @@
+import { [= 'MutationCache, QueryCache, ' if auth else '' =]QueryClient } from '@tanstack/react-query';
+import { ApiError[= ', SessionExpiredError' if auth else '' =] } from './api-error';
+
+const MAX_RETRIES = 2;
+
+/** Retries what may heal by itself: not a 4xx, and not on a server that a visitor waits for. */
+export function shouldRetry(failures: number, error: Error) {
+  if (typeof window === 'undefined') return false;
+  if (error instanceof ApiError && error.status < 500) return false;
+  return failures < MAX_RETRIES;
+}
+[% if auth %]
+/** `onSessionExpired` runs when any query or mutation finds that the user has to log in. */
+export function createQueryClient(onSessionExpired?: () => void) {
+  const onError = (error: Error) => {
+    if (error instanceof SessionExpiredError) onSessionExpired?.();
+  };
+  return new QueryClient({
+    queryCache: new QueryCache({ onError }),
+    mutationCache: new MutationCache({ onError }),
+    defaultOptions: { queries: { staleTime: 30_000, retry: shouldRetry } },
+  });
+}
+[%- else %]
+export function createQueryClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { staleTime: 30_000, retry: shouldRetry } },
+  });
+}
+[%- endif %]

@@ -7,7 +7,7 @@ export function useCreateDummy() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateDummyInput) =>
-      request(dummySchema, '/dummies', { method: 'POST', body: input }),
+      request(dummySchema, '/v1/dummies', { method: 'POST', body: input }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: dummyQueries.all() }),
   });
 }

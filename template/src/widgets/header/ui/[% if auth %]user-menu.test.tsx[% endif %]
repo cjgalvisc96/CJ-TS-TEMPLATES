@@ -1,0 +1,19 @@
+import { screen } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { renderApp } from '../../../../tests/render';
+import { loggedInAs, server } from '../../../../tests/server';
+import { UserMenu } from './user-menu';
+
+it('says who is logged in, and lets them leave', async () => {
+  renderApp(<UserMenu />);
+
+  expect(await screen.findByRole('button', { name: 'Log out' })).toBeVisible();
+  expect(screen.getByText(/@example\.com$/)).toBeVisible();
+});
+
+it('leads a visitor to the login', async () => {
+  server.use(loggedInAs(null));
+  renderApp(<UserMenu />);
+
+  expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+});

@@ -1,0 +1,31 @@
+[%- if auth -%]
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
+import type { User } from '@/entities/user';
+import { [= 'admin' if authorization else 'user' =] } from '../mocks/auth-handlers';
+
+/** Says who is logged in: `server.use(loggedInAs(null))` for nobody. */
+export function loggedInAs(user: User | null) {
+[%- if framework == 'react' %]
+  return http.get('*/api/v1/auth/me', () =>
+    user ? HttpResponse.json(user) : new HttpResponse(null, { status: 401 }),
+  );
+[%- else %]
+  return http.get('*/api/session', () => HttpResponse.json(user));
+[%- endif %]
+}
+
+/** Only knows [= 'an administrator' if authorization else 'a user' =]: each test says what the API holds, for example
+ * `server.use(...createHandlers(createDummies(3)))`. */
+export const server = setupServer(
+  loggedInAs([= 'admin' if authorization else 'user' =]),
+[%- if framework == 'react' %]
+  http.post('*/api/v1/auth/refresh', () => new HttpResponse(null, { status: 401 })),
+[%- endif %]
+);
+[%- else -%]
+import { setupServer } from 'msw/node';
+
+/** Empty: each test says what the API holds, `server.use(...createHandlers(createDummies(3)))`. */
+export const server = setupServer();
+[%- endif %]

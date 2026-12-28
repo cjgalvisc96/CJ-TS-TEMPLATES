@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test';
+[%- if auth %]
+import { logIn } from './log-in';
+[%- endif %]
+
+test('sends what happens in the browser to the collector, through the app', async ({ page }) => {
+  test.slow(); // the browser sends in batches, every few seconds
+[%- if auth %]
+  await logIn(page);
+[%- endif %]
+  let sent = '';
+  const refused: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/otlp/')) sent += request.postData();
+  });
+  page.on('response', (response) => {
+    if (response.url().includes('/otlp/') && !response.ok()) refused.push(response.url());
+  });
+
+  await page.goto('/dummies');
+  // It loads after the first render: once this page has sent something, it is running.
+  const pageHasSent = () =>
+    page.evaluate(() =>
+      performance.getEntriesByType('resource').some(({ name }) => name.includes('/otlp/')),
+    );
+  await expect.poll(pageHasSent, { timeout: 15_000 }).toBe(true);
+
+  await page.evaluate(() => {
+    setTimeout(() => {
+      throw new TypeError('Broken on purpose');
+    });
+  });
+  const apiRequest = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v1/dummies'));
+  await page.getByLabel('Name').fill(`Made by a test ${crypto.randomUUID()}`);
+  await page.getByRole('button', { name: 'Create' }).click();
+
+  // Carried on to the backend, whose spans join the same trace.
+  expect((await apiRequest).headers()).toHaveProperty('traceparent');
+  await expect.poll(() => sent, { timeout: 20_000 }).toContain('Broken on purpose');
+  await expect.poll(() => sent, { timeout: 20_000 }).toContain('/api/v1/dummies');
+  await expect.poll(() => sent, { timeout: 20_000 }).toContain('web_vital.name');
+  expect(refused).toEqual([]);
+});

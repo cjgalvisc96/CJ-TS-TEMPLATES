@@ -62,3 +62,18 @@ A module imports only from layers **below** its own:
 - `serverEnv()` is for the server only. Call it when handling a request, never at module level: the
   value would be fixed when the image is built.
 [%- endif %]
+[%- if auth %]
+
+## Session[= ' and roles' if authorization else '' =]
+
+- `shared/api/tokens.ts` is where the tokens live. Only logging in, logging out and renewing use it; no
+  component, log or span ever sees a token.
+- A page for users only calls [= '`requireUser` in the `beforeLoad` of its route' if framework == 'react' else '`requireSession` in its file of `app/`' =]. Who is logged in comes from
+  `userQueries.current()`.
+[%- if authorization %]
+- To show something only to who may use it: `useCan('<resource>:<action>')`, never a comparison with a
+  role. A new permission goes in `entities/user/model/permissions.ts`, as the API defines it.
+[%- endif %]
+- Hiding is not protecting: the API has to refuse the request as well.
+- A path that comes from the URL goes through `safeRedirect` before anyone is sent there.
+[%- endif %]

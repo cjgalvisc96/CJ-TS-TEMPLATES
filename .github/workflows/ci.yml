@@ -30,7 +30,12 @@ jobs:
       fail-fast: false
       matrix:
         framework: [react, next]
-        options: ["GIT_REPO=gitlab", "GIT_REPO=github CONTAINER=podman NODE_VERSION=26"]
+        options:
+          - "GIT_REPO=gitlab"
+          - "GIT_REPO=github CONTAINER=podman NODE_VERSION=26"
+          - "AUTH=true"
+          - "OBSERVABILITY=true"
+          - "AUTH=true AUTHORIZATION=true OBSERVABILITY=true OBSERVABILITY_ENGINE=grafana"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,12 +56,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: task create-app APP=demo FRAMEWORK=${{ matrix.framework }} OUTPUT="$RUNNER_TEMP" TEMPLATE=local
+      - run: task create-app APP=demo FRAMEWORK=${{ matrix.framework }} AUTH=true OBSERVABILITY=true OUTPUT="$RUNNER_TEMP" TEMPLATE=local
       - run: task ${{ matrix.gate }}
         working-directory: ${{ runner.temp }}/demo
 
   stack:
-    name: Stack (${{ matrix.framework }}, ${{ matrix.container }})
+    name: Stack (${{ matrix.framework }}, ${{ matrix.container }}, ${{ matrix.options || 'plain' }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -65,6 +70,8 @@ jobs:
           - {framework: react, container: docker}
           - {framework: next, container: docker}
           - {framework: react, container: podman}
+          - {framework: react, container: docker, options: "AUTH=true AUTHORIZATION=true OBSERVABILITY=true OBSERVABILITY_ENGINE=grafana"}
+          - {framework: next, container: docker, options: "AUTH=true AUTHORIZATION=true OBSERVABILITY=true OBSERVABILITY_ENGINE=datadog"}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +79,7 @@ jobs:
       - uses: ./.github/actions/setup
       - if: matrix.container == 'podman'
         run: systemctl --user start podman.socket
-      - run: task test:stack FRAMEWORK=${{ matrix.framework }} CONTAINER=${{ matrix.container }}
+      - run: task test:stack FRAMEWORK=${{ matrix.framework }} CONTAINER=${{ matrix.container }} ${{ matrix.options }}
 
   update:
     name: Update a generated project

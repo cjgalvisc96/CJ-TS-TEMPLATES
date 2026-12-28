@@ -1,0 +1,49 @@
+import { screen, waitFor } from '@testing-library/react';
+import { HttpResponse, http } from 'msw';
+import { expect, it, vi } from 'vitest';
+import { renderApp } from '../../../../tests/render';
+import { server } from '../../../../tests/server';
+import { LogInForm } from './log-in-form';
+
+it('logs in with what was typed', async () => {
+  const received = vi.fn();
+  server.use(
+    http.post('[= '*/api/v1/auth/token' if framework == 'react' else '*/api/session' =]', async ({ request }) => {
+      received(await request.json());
+      return [= "HttpResponse.json({ access_token: 'a', refresh_token: 'r' })" if framework == 'react' else 'new HttpResponse(null, { status: 204 })' =];
+    }),
+  );
+  const onSuccess = vi.fn();
+  const user = renderApp(<LogInForm onSuccess={onSuccess} />);
+
+  await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
+  await user.type(screen.getByLabelText('Password'), 'secret{Enter}');
+
+  await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+  expect(received).toHaveBeenCalledWith({ email: 'ana@example.com', password: 'secret' });
+});
+
+it('asks for what is missing before calling the API', async () => {
+  const user = renderApp(<LogInForm onSuccess={vi.fn()} />);
+
+  await user.click(await screen.findByRole('button', { name: 'Log in' }));
+
+  expect(await screen.findByText('Enter your email')).toBeVisible();
+  expect(screen.getByText('Enter your password')).toBeVisible();
+});
+
+it('says when the API does not accept the password', async () => {
+  server.use(
+    http.post('[= '*/api/v1/auth/token' if framework == 'react' else '*/api/session' =]', () =>
+      HttpResponse.json({ detail: 'Wrong email or password' }, { status: 401 }),
+    ),
+  );
+  const onSuccess = vi.fn();
+  const user = renderApp(<LogInForm onSuccess={onSuccess} />);
+
+  await user.type(await screen.findByLabelText('Email'), 'ana@example.com');
+  await user.type(screen.getByLabelText('Password'), 'wrong{Enter}');
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Wrong email or password');
+  expect(onSuccess).not.toHaveBeenCalled();
+});

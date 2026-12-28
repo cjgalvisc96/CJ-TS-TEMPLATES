@@ -1,0 +1,20 @@
+import { queryOptions } from '@tanstack/react-query';
+import { request[= ', SessionExpiredError' if framework == 'react' else '' =] } from '@/shared/api';
+import { userSchema } from '../model/user';
+
+export const userQueries = {
+  /** Who is logged in, or `null`. */
+  current: () =>
+    queryOptions({
+      queryKey: ['current-user'],
+[%- if framework == 'react' %]
+      queryFn: ({ signal }) =>
+        request(userSchema, '/v1/auth/me', { signal }).catch((error: unknown) => {
+          if (error instanceof SessionExpiredError) return null;
+          throw error;
+        }),
+[%- else %]
+      queryFn: ({ signal }) => request(userSchema.nullable(), '/session', { signal }),
+[%- endif %]
+    }),
+};

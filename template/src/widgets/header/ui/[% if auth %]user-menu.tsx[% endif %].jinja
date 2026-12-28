@@ -1,0 +1,22 @@
+[% if framework == 'next' %]'use client';
+
+[% endif %]import { useQuery } from '@tanstack/react-query';
+[% if framework == 'next' %]import Link from 'next/link';
+[% else %]import { Link } from '@tanstack/react-router';
+[% endif %]import { userQueries } from '@/entities/user';
+import { LogOutButton } from '@/features/log-out';
+import { restartAt } from '@/shared/lib';
+
+export function UserMenu() {
+  const { data: user } = useQuery(userQueries.current());
+
+  // Not known yet: showing "Log in" for a moment would be wrong for most visitors.
+  if (user === undefined) return null;
+  if (user === null) return <Link [= 'href' if framework == 'next' else 'to' =]="/login">Log in</Link>;
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="text-muted truncate">{user.email}</span>
+      <LogOutButton onSuccess={() => restartAt('/login')} />
+    </div>
+  );
+}

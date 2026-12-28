@@ -1,0 +1,8 @@
+const HERE = 'http://here.invalid';
+
+/** The path to go to after logging in. A link that points to another site is ignored. */
+export function safeRedirect(target: string | undefined) {
+  if (!target?.startsWith('/') || !URL.canParse(target, HERE)) return '/';
+  const url = new URL(target, HERE);
+  return url.origin === HERE ? url.pathname + url.search + url.hash : '/';
+}

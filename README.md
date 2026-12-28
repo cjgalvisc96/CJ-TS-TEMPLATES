@@ -8,6 +8,7 @@ tests, CI, containers and documentation. The frontend counterpart of
 - **Architecture**: [Feature-Sliced Design](https://feature-sliced.design/), enforced by a linter
 - **UI**: Tailwind CSS 4 with design tokens, dark mode, accessibility tested
 - **Data**: TanStack Query, React Hook Form and zod, against a mock API or a real one
+- **Optional**: login and roles, and observability with OpenTelemetry (Datadog or Grafana)
 - **Quality**: TypeScript 7 (strict), Biome, Knip, Vitest, Playwright, a size budget and security scans,
   in GitHub or GitLab CI
 
@@ -38,6 +39,8 @@ task               # everything else it can do
 
 ```bash
 task create-app APP=my-app FRAMEWORK=next
+task create-app APP=my-app AUTH=true AUTHORIZATION=true
+task create-app APP=my-app OBSERVABILITY=true OBSERVABILITY_ENGINE=grafana
 task create-app APP=my-app GIT_REPO=github DESCRIPTION="Billing dashboard"
 task create-app APP=my-app DEST=~/code/my-app      # in a folder of your choice
 ```
@@ -59,6 +62,10 @@ Only `APP` is required.
 |---|---|---|---|
 | `APP` | required | e.g. `my-app` | The name: lowercase, with dashes |
 | `FRAMEWORK` | `react` | `react`, `next` | A single-page app served as static files, or server rendering on Node.js |
+| `AUTH` | `false` | `true`, `false` | Registration, login, logout and pages only for users |
+| `AUTHORIZATION` | `false` | `true`, `false` | Roles: show only what each one may do. Needs `AUTH=true` |
+| `OBSERVABILITY` | `false` | `true`, `false` | Traces, web vitals and errors from the browser (and the Next.js server) |
+| `OBSERVABILITY_ENGINE` | `datadog` | `datadog`, `grafana` | Where they go: Datadog, simulated locally, or a local Grafana |
 | `GIT_REPO` | `gitlab` | `gitlab`, `github` | Which CI pipeline to create |
 | `NODE_VERSION` | `24` | `24`, `26` | The Node.js version |
 | `CONTAINER` | `docker` | `docker`, `podman` | What runs the local stack |
@@ -99,8 +106,15 @@ frontend is the number of screens and actions, and this keeps each one separate.
 these layers and differ only in the routes.
 
 The browser only calls its own origin, and the server forwards `/api` to `API_URL`. So there is no CORS
-to configure, and one image runs in every environment. The example uses the `dummies` API that a
-CJ-PY-TEMPLATES project offers (without `AUTH`): `task run:live` connects to it.
+to configure, and one image runs in every environment. The example uses the API of a
+CJ-PY-TEMPLATES project created with the same `AUTH` and `AUTHORIZATION`: `task run:live` connects to it.
+
+**Login.** With `next`, the tokens stay in `HttpOnly` cookies that scripts cannot read. With `react` there is
+no server to do that: the access token stays in memory and the refresh token in `localStorage`, behind a
+strict Content-Security-Policy. Roles decide what the screen offers; the API is what refuses.
+
+**Observability.** The browser sends OpenTelemetry to its own origin (`/otlp`), and the server forwards it to
+a collector. Requests carry the trace on, so the spans of the backend join those of the browser.
 
 ## Update a project
 
@@ -127,6 +141,18 @@ Taken with Playwright from generated projects.
 **Deleting asks first**, in a native dialog
 
 ![Confirmation dialog](docs/screenshots/delete-dialog.png)
+
+**Login**, with `AUTH=true`
+
+![Login page](docs/screenshots/login.png)
+
+**Roles**, with `AUTHORIZATION=true`: a member can create but is not offered to delete
+
+![The example as a member](docs/screenshots/member.png)
+
+**Observability**, with `OBSERVABILITY=true OBSERVABILITY_ENGINE=grafana`: what users experience
+
+![Grafana dashboard with web vitals, requests, errors and traces](docs/screenshots/grafana.png)
 
 <details>
 <summary>The same screen with <code>FRAMEWORK=next</code></summary>

@@ -1,0 +1,11 @@
+import { expect, type Page } from '@playwright/test';
+import { [= 'admin, PASSWORD' if authorization else 'PASSWORD, user' =] } from '../mocks/auth-handlers';
+
+/** Logs in through the form and stays on the start page. */
+export async function logIn(page: Page, email = [= 'admin' if authorization else 'user' =].email, password = PASSWORD) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByText(email)).toBeVisible();
+}

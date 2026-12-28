@@ -1,0 +1,26 @@
+import { z } from 'zod';
+
+export const tokensSchema = z.object({ access_token: z.string(), refresh_token: z.string() });
+
+export type Tokens = z.infer<typeof tokensSchema>;
+
+const KEY = 'refresh-token';
+let accessToken: string | undefined;
+
+/**
+ * Where the session lives. The access token stays in memory; the refresh token is stored, so that
+ * a reload does not log the user out. A script injected into the page could read it, which is what
+ * the Content-Security-Policy is there to prevent (see docs/architecture.md).
+ */
+export const tokenStore = {
+  access: () => accessToken,
+  refresh: () => localStorage.getItem(KEY),
+  save(tokens: Tokens) {
+    accessToken = tokens.access_token;
+    localStorage.setItem(KEY, tokens.refresh_token);
+  },
+  clear() {
+    accessToken = undefined;
+    localStorage.removeItem(KEY);
+  },
+};

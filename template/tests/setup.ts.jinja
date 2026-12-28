@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll[= ', beforeEach' if auth and framework == 'react' else '' =] } from 'vitest';
+[%- if auth and framework == 'react' %]
+import { tokenStore } from '@/shared/api';
+[%- endif %]
 import { server } from './server';
 
 // A busy machine is not a failure. A test still goes on as soon as the element appears.
@@ -19,6 +22,10 @@ window.scrollTo = () => {};
 
 // A request that no handler answers is a mistake in the test, not a call to the network.
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+[%- if auth and framework == 'react' %]
+// Someone is logged in, unless a test says otherwise with `tokenStore.clear()`.
+beforeEach(() => tokenStore.save({ access_token: 'access', refresh_token: 'refresh' }));
+[%- endif %]
 afterEach(() => {
   cleanup();
   server.resetHandlers();

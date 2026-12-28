@@ -6,7 +6,11 @@ vars:
   PNPM: "npx --yes $(node -p 'require(\"./package.json\").packageManager')"
   COPIER: "uvx --from 'copier>=9.19,<10' copier"
   CONTAINER: "[= container =]"
+[%- if observability %]
+  COMPOSE: '[= container =] compose -f [= compose_file =] -f observability/compose.yml[= '{{if eq .DD_SIMULATE "true"}} -f observability/compose.simulate.yml{{end}}' if observability_engine == 'datadog' else '' =]'
+[%- else %]
   COMPOSE: "[= container =] compose"
+[%- endif %]
   # One scanner for dependencies, secrets, the image and its build file.
   # renovate: datasource=docker depName=docker.io/aquasec/trivy
   TRIVY_VERSION: "0.77.0"
@@ -160,11 +164,16 @@ tasks:
       - "[ -f .env ] || cp .env.example .env"
 
   [= container =]:up:
-    desc: Build and start the production image and a mock API
+    desc: Build and start the production image, a mock API[= ' and what collects its telemetry' if observability else '' =]
     deps: [[= container =]:_check]
     cmds:
       - "{{.COMPOSE}} up -d --build --wait"
       - echo "The app is up → http://localhost:{{.HOST_PORT}}  (logs — task [= container =]:logs)"
+[%- if observability and observability_engine == 'grafana' %]
+      - echo "Its telemetry → http://localhost:${HOST_GRAFANA_PORT:-3001}"
+[%- elif observability %]
+      - echo "Its telemetry → {{if eq .DD_SIMULATE "true"}}a simulated Datadog (task observability:check){{else}}Datadog (${DD_SITE:-datadoghq.com}){{end}}"
+[%- endif %]
 
   [= container =]:down:
     desc: Stop and remove the containers
@@ -184,13 +193,40 @@ tasks:
         base="http://localhost:{{.HOST_PORT}}"
         echo "GET /healthz"; curl -fsS "$base/healthz"; echo
         echo "GET /dummies"; curl -fsS "$base/dummies" | grep -q '<title>' && echo "a page"
+[%- if auth and framework == 'react' %]
+        echo "POST /api/v1/auth/register and /token"
+        user="{\"email\":\"smoke-$(date +%s%N)@example.com\",\"password\":\"only-for-the-smoke-test\"}"
+        curl -fsS -o /dev/null -H 'content-type: application/json' -d "$user" "$base/api/v1/auth/register"
+        token=$(curl -fsS -H 'content-type: application/json' -d "$user" "$base/api/v1/auth/token" | grep -o '"access_token": *"[^"]*"' | cut -d'"' -f4)
+        echo "GET /api/v1/dummies"; curl -fsS -H "Authorization: Bearer $token" "$base/api/v1/dummies?limit=1"; echo
+[%- elif auth %]
+        echo "POST /api/v1/auth/register and /api/session"
+        cookies=$(mktemp); trap 'rm -f "$cookies"' EXIT
+        user="{\"email\":\"smoke-$(date +%s%N)@example.com\",\"password\":\"only-for-the-smoke-test\"}"
+        curl -fsS -o /dev/null -H 'content-type: application/json' -d "$user" "$base/api/v1/auth/register"
+        curl -fsS -c "$cookies" -H 'content-type: application/json' -d "$user" "$base/api/session"
+        # The cookies are only for HTTPS, which curl respects, and browsers do except on localhost.
+        sed -i 's/\tTRUE\t\([0-9]*\t[a-z]*-token\)/\tFALSE\t\1/' "$cookies"
+        echo "GET /api/v1/dummies"; curl -fsS -b "$cookies" "$base/api/v1/dummies?limit=1"; echo
+[%- else %]
         echo "GET /api/v1/dummies"; curl -fsS "$base/api/v1/dummies?limit=1"; echo
+[%- endif %]
         echo "Stack is healthy."
 
   [= container =]:prune:
     desc: Remove ALL of this project's containers, images and networks
     cmds:
       - "{{.COMPOSE}} down -v --remove-orphans --rmi local"
+[%- if observability %]
+
+  # --- Observability ([= observability_engine =]) ---------------------------------------------------
+  observability:check:
+    desc: Visit the running stack with a browser and wait for its telemetry to arrive[= ' (needs DD_SIMULATE=true)' if observability_engine == 'datadog' else '' =]
+    cmds:
+      - "{{.BIN}}/playwright install --only-shell chromium"
+      - "E2E_BASE_URL=http://localhost:{{.HOST_PORT}} {{.BIN}}/playwright test e2e/telemetry.spec.ts"
+      - node observability/check.ts
+[%- endif %]
 
   # --- Template ----------------------------------------------------------------
   template:check:

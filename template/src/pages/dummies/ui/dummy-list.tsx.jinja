@@ -2,12 +2,18 @@
 
 [% endif %]import { useQuery } from '@tanstack/react-query';
 import { DUMMIES_PER_PAGE, DummyCard, dummyQueries } from '@/entities/dummy';
+[%- if authorization %]
+import { useCan } from '@/entities/user';
+[%- endif %]
 import { DeleteDummyButton } from '@/features/delete-dummy';
 import { Alert, Button } from '@/shared/ui';
 import { Pagination } from './pagination';
 
 export function DummyList({ page }: { page: number }) {
   const { data, isPending, refetch } = useQuery(dummyQueries.list(page));
+[%- if authorization %]
+  const canDelete = useCan('dummies:delete');
+[%- endif %]
 
   if (isPending) return <p role="status">Loading…</p>;
   if (!data) {
@@ -32,7 +38,10 @@ export function DummyList({ page }: { page: number }) {
         <ul className="flex flex-col gap-2">
           {data.items.map((dummy) => (
             <li key={dummy.id}>
-              <DummyCard dummy={dummy} actions={<DeleteDummyButton dummy={dummy} />} />
+              [% if authorization %]<DummyCard
+                dummy={dummy}
+                actions={canDelete && <DeleteDummyButton dummy={dummy} />}
+              />[% else %]<DummyCard dummy={dummy} actions={<DeleteDummyButton dummy={dummy} />} />[% endif %]
             </li>
           ))}
         </ul>

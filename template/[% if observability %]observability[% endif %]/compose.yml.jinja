@@ -1,0 +1,74 @@
+# Added to [= compose_file =] by the tasks: paths are relative to the root of the project.
+#
+#   browser --/otlp--> app --> otel-collector --> [= 'Tempo, Loki and Prometheus <-- Grafana' if observability_engine == 'grafana' else 'Datadog' =]
+services:
+  app:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+
+  otel-collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otel-collector.yaml"]
+[%- if observability_engine == 'datadog' %]
+    environment:
+      DD_API_KEY: ${DD_API_KEY:?set DD_API_KEY in .env}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
+      DD_HOSTNAME: ${DD_HOSTNAME:-[= app_name =]-local} # the host this stack reports as
+[%- endif %]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otel-collector.yaml:ro
+[%- if observability_engine == 'grafana' %]
+    depends_on:
+      tempo:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+
+  tempo:
+    image: docker.io/grafana/tempo:3.1.2
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml:ro
+    healthcheck:
+      test: ["CMD", "/tempo", "-health"] # the image has no shell
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  loki:
+    image: docker.io/grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    healthcheck:
+      test: ["CMD", "/usr/bin/loki", "-health"] # the image has no shell
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  prometheus:
+    image: docker.io/prom/prometheus:v3.17.0
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  grafana:
+    image: docker.io/grafana/grafana:13.4.1
+    environment:
+      # Only reachable from this computer: look around without logging in.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/frontend.json
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${HOST_GRAFANA_PORT:-3001}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+[%- endif %]

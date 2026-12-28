@@ -1,0 +1,40 @@
+import type { NextResponse } from 'next/server';
+import { z } from 'zod';
+
+export const tokensSchema = z.object({
+  access_token: z.string(),
+  refresh_token: z.string(),
+  /** Seconds that the access token lives. */
+  expires_in: z.number(),
+});
+
+export type Tokens = z.infer<typeof tokensSchema>;
+
+export const ACCESS_COOKIE = 'access-token';
+export const REFRESH_COOKIE = 'refresh-token';
+
+type ResponseCookies = NextResponse['cookies'];
+
+/**
+ * The session lives in cookies that scripts cannot read. SameSite keeps other sites from using
+ * them to change anything.
+ */
+const options = {
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+} as const;
+
+export function saveTokens(cookies: ResponseCookies, tokens: Tokens) {
+  // It goes away a little before the token expires, which is how proxy.ts knows to renew it.
+  const maxAge = Math.max(tokens.expires_in - 30, 1);
+  cookies.set(ACCESS_COOKIE, tokens.access_token, { ...options, maxAge });
+  // The API decides when this one is no longer valid.
+  cookies.set(REFRESH_COOKIE, tokens.refresh_token, { ...options, maxAge: 30 * 24 * 60 * 60 });
+}
+
+export function clearTokens(cookies: ResponseCookies) {
+  cookies.delete(ACCESS_COOKIE);
+  cookies.delete(REFRESH_COOKIE);
+}
