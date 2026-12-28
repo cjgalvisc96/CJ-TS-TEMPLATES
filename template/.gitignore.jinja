@@ -1,0 +1,30 @@
+# Dependencies (pnpm-lock.yaml IS committed)
+node_modules/
+.pnpm-store/
+
+# Builds and reports
+[%- if framework == 'react' %]
+dist/
+.tanstack/
+[%- else %]
+.next/
+next-env.d.ts
+[%- endif %]
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Env / secrets
+.env
+.env.local
+
+# IDE
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Written while task check:image scans
+.image.tar

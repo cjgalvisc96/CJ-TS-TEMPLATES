@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": [[= '"src/app/main.tsx", "src/app/routes/**/*.tsx", ' if framework == 'react' else '' =]"steiger.config.ts", ".harness/hooks/*.ts"],
+  "project": ["src/**/*.{ts,tsx,css}", [= '"app/**/*.{ts,tsx}", ' if framework == 'next' else '' =]"mocks/**/*.ts", "tests/**/*.{ts,tsx}", "e2e/**/*.ts"],
+  "ignoreDependencies": ["@biomejs/biome"]
+}

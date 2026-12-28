@@ -1,0 +1,14 @@
+[% if framework == 'next' %]import Link from 'next/link';
+[% else %]import { Link } from '@tanstack/react-router';
+[% endif %]import { buttonVariants } from '@/shared/ui';
+
+export function NotFoundPage() {
+  return (
+    <main className="mx-auto flex max-w-3xl flex-col items-start gap-4 px-4 py-16">
+      <h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>
+      <Link [= 'href' if framework == 'next' else 'to' =]="/" className={buttonVariants({ variant: 'secondary' })}>
+        Go to the start
+      </Link>
+    </main>
+  );
+}

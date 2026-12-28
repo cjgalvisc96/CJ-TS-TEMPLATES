@@ -1,0 +1,21 @@
+# Rule: Operations
+
+What keeps the app safe to run. `docs/operations.md` explains how to operate it.
+
+- **Secrets** never reach the browser: everything in the bundle is public. `.env` is git-ignored and
+  `.env.example` holds placeholders only. Never print or commit the contents of `.env`.
+- **One image for every environment**: settings are read when the container starts[= ', never at build time' if framework == 'react' else ' or handles a request, never at build time' =].
+[%- if framework == 'react' %]
+- **Security headers** live in `nginx/default.conf.template`. A new external origin (an image host,
+  analytics) needs its entry in the Content-Security-Policy.
+[%- else %]
+- **Security headers** live in `next.config.ts`.
+[%- endif %]
+- **`/healthz`** says whether this server is up, not whether the API is.
+- **Size** is a feature: `task check:build` fails over the budget of `.size-limit.json`. Look for a
+  smaller library or load it on demand before raising it.
+- **Dependencies**: exact versions, at least a week old (`pnpm-workspace.yaml`). Renovate updates
+  them. Question each new one: the platform may already do it.
+- **Images**: production runs as a non-root user, without development dependencies.
+- **Tasks**: `Taskfile.yml` is the single entry point, and CI (`[= ci_file =]`) runs the same
+  targets. A new check is a task first.

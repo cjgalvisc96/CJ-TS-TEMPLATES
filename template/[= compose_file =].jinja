@@ -1,0 +1,38 @@
+# Local stack: the production image and a mock API. Bring it up with `task [= container =]:up`.
+# For development with hot reload use `task run`, on the host.
+name: [= app_name =]
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: [= container_file =]
+      target: prod
+    image: local/[= app_name =]:prod
+    container_name: [= app_name =]-app
+    environment:
+      API_URL: http://mock-api:8000
+    ports:
+      - "${HOST_PORT:-3000}:[= container_port =]"
+    depends_on:
+      mock-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:[= container_port =]/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mock-api:
+    build:
+      context: .
+      dockerfile: [= container_file =]
+      target: mock-api
+    image: local/[= app_name =]:mock-api
+    container_name: [= app_name =]-mock-api
+    init: true
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

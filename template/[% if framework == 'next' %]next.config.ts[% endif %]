@@ -1,0 +1,27 @@
+import type { NextConfig } from 'next';
+
+const securityHeaders = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // No script-src: Next.js inlines scripts, and allowing them by nonce makes every page dynamic.
+  // https://nextjs.org/docs/app/guides/content-security-policy explains how, if you need it.
+  {
+    key: 'Content-Security-Policy',
+    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  },
+];
+
+const config: NextConfig = {
+  // The container image sets it, to copy only what the server needs.
+  ...(process.env.NEXT_OUTPUT === 'standalone' && { output: 'standalone' as const }),
+  reactCompiler: true,
+  typedRoutes: true,
+  poweredByHeader: false,
+  // `next dev` would write its own instructions into AGENTS.md, which already has them.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  headers: async () => [{ source: '/:path*', headers: securityHeaders }],
+};
+
+export default config;

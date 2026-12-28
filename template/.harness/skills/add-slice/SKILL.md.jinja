@@ -1,0 +1,56 @@
+---
+name: add-slice
+description: >-
+  Add an entity (a business concept, with its schema and queries) or a feature (a user action, with
+  its mutation and form) as a Feature-Sliced Design slice, with its mock API handlers and tests.
+---
+
+# Skill: Add a Slice
+
+Follow `.harness/rules/architecture.md`. References: `src/entities/dummy`,
+`src/features/create-dummy` (a form) and `src/features/delete-dummy` (an action that asks first).
+
+## When NOT to use this
+
+If only one page needs the code and it is neither a business concept nor a user action, keep it in
+that page's slice.
+
+## An entity
+
+```
+src/entities/<name>/
+├── model/<name>.ts           # zod schema, and the type inferred from it
+├── api/<name>-queries.ts     # queryOptions of every read, under one root key
+├── ui/<name>-card.tsx        # how it looks; actions come in as props
+└── index.ts                  # what other layers may use
+```
+
+1. Extend `mocks/handlers.ts` with the endpoints, as the real API defines them.
+2. Write the schema, then the queries with `request(...)` and, for lists, `paginated(...)`.
+
+## A feature
+
+```
+src/features/<verb-noun>/
+├── model/schema.ts           # what the form accepts (only if there is a form)
+├── api/use-<verb-noun>.ts    # useMutation; onSuccess invalidates the entity's queries
+├── ui/<verb-noun>-form.tsx   # react-hook-form with zodResolver
+└── index.ts
+```
+
+1. Reuse the schema of the entity for the answer.
+2. Show the three states of the mutation: pending (disabled button), error (`Alert`), success.
+[%- if framework == 'next' %]
+3. Start the component with `'use client'`: it has state and handlers.
+[%- endif %]
+
+## Tests
+
+Next to the component, with `renderApp` and `server` of `tests/`: the happy path, the validation
+and the failure of the API.
+
+## Verify
+
+```bash
+task check:all
+```

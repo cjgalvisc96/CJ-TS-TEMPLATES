@@ -1,0 +1,16 @@
+name: Set up
+description: Node.js, uv, Task and a git identity (create-app makes a first commit)
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        ignore-nothing-to-cache: true
+    - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+    - shell: bash
+      run: |
+        git config --global user.name "ci"
+        git config --global user.email "ci@example.invalid"

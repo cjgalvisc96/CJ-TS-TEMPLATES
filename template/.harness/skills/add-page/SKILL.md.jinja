@@ -1,0 +1,38 @@
+---
+name: add-page
+description: >-
+  Add a screen: a page slice in src/pages, its [= 'TanStack Router' if framework == 'react' else 'Next.js' =] route with the data it needs prefetched, its link
+  in the header, and tests.
+---
+
+# Skill: Add a Page
+
+Follow `.harness/rules/architecture.md`. The reference is `src/pages/dummies`.
+
+## Steps
+
+1. **The slice**: `src/pages/<name>/ui/<name>-page.tsx` and its `index.ts`. It composes features and
+   entities, and takes what it needs from the URL as props, so tests can render it without a route.
+[%- if framework == 'react' %]
+2. **The route**: `src/app/routes/<name>.tsx`, as `dummies.tsx`:
+   - `validateSearch` with a zod schema, when the page reads search parameters;
+   - a `loader` that calls `prefetchQuery` without awaiting it;
+   - a `<title>`.
+
+   A path parameter is a file name: `dummies.$dummyId.tsx`. `src/app/route-tree.gen.ts` is generated
+   by `task run` and `task check:build`: commit it, never edit it.
+[%- else %]
+2. **The route**: `app/<name>/page.tsx`, as `app/dummies/page.tsx`: parse `searchParams` or `params`
+   with zod, `prefetchQuery` what the page shows, wrap it in `HydrationBoundary`, and export its
+   `metadata`. A path parameter is a folder name: `app/dummies/[dummyId]/page.tsx`.
+[%- endif %]
+3. **The link**: in `src/widgets/header`, if it is a main section.
+4. **Tests**: `src/pages/<name>/ui/<name>-page.test.tsx` with the loading, empty and error states. Add
+   the path to the accessibility test of `e2e/`, and a journey if it is a main one.
+
+## Verify
+
+```bash
+task check:all
+task test:e2e
+```

@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Design tokens. Components use these names (bg-surface, text-muted…), never raw colours. */
+@theme {
+  --color-canvas: light-dark(oklch(98% 0.003 265), oklch(18% 0.02 265));
+  --color-surface: light-dark(oklch(100% 0 0), oklch(23% 0.02 265));
+  --color-line: light-dark(oklch(88% 0.01 265), oklch(36% 0.02 265));
+  --color-ink: light-dark(oklch(22% 0.02 265), oklch(95% 0.005 265));
+  --color-muted: light-dark(oklch(46% 0.02 265), oklch(76% 0.015 265));
+  --color-primary: light-dark(oklch(46% 0.2 275), oklch(80% 0.1 275));
+  --color-on-primary: light-dark(oklch(100% 0 0), oklch(20% 0.05 275));
+  --color-danger: light-dark(oklch(48% 0.19 27), oklch(80% 0.11 27));
+  --color-on-danger: light-dark(oklch(100% 0 0), oklch(20% 0.05 27));
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply min-h-dvh bg-canvas text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-primary outline-offset-2;
+  }
+}

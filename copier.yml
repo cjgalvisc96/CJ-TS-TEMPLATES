@@ -1,0 +1,137 @@
+# Questionnaire for the frontend app template.
+# Driven by `task create-app APP=<name> FRAMEWORK=<framework>` or the /create-app
+# skill; running `copier copy --trust <this repo> <dest>` prompts for the same answers.
+
+_min_copier_version: "9.5.0"
+_subdirectory: template
+_templates_suffix: .jinja
+# Delimiters that no generated file uses, so that JSX, Task and GitHub Actions can keep
+# their own {{ }} without escapes.
+_envops:
+  variable_start_string: "[="
+  variable_end_string: "=]"
+  block_start_string: "[%"
+  block_end_string: "%]"
+  comment_start_string: "[#"
+  comment_end_string: "#]"
+# Each project records its answers and the template version it came from, which is what lets
+# `task template:update` bring later versions of this template into it.
+_answers_file: .copier-answers.yml
+# .claude/ and CLAUDE.md are symlinks into .harness/ and must stay links.
+_preserve_symlinks: true
+
+# Post-render steps (this is why --trust is needed). They run for plain
+# `copier copy` too, so the template works from any machine without a checkout:
+#
+#   uvx copier copy --trust gh:cjgalvisc96/CJ-TS-TEMPLATES ./my-app
+#
+# Export SETUP=false to only render the files.
+_tasks:
+  # Line wrapping depends on the answers, so the rendered code is normalised after rendering.
+  # The version is pinned so that `copier update` compares two renders formatted alike.
+  - "npx --yes @biomejs/biome@2.6.11 format --write --log-level=error ."
+  # First-time bootstrap: dependencies (this writes pnpm-lock.yaml) and a local .env.
+  - command: >-
+      if [ "${SETUP:-true}" != false ]; then
+      npx --yes "$(node -p 'require("./package.json").packageManager')" install --no-frozen-lockfile --reporter=silent
+      && { [ -f .env ] || cp .env.example .env; };
+      fi
+    when: "[= _copier_operation == 'copy' =]"
+  # A first commit, so the scaffold is a clean baseline to build on. Only when the destination
+  # is not already inside a git repository: an existing repository (e.g. a fresh clone) is left
+  # for its owner to commit.
+  - command: >-
+      if [ "${SETUP:-true}" != false ] && ! git rev-parse --git-dir >/dev/null 2>&1; then
+      git init --quiet --initial-branch=main && git add --all &&
+      { git commit --quiet --message "chore: scaffold [= app_name =] from the [= framework =] template"
+      || echo "First commit skipped: configure git user.name/user.email, then commit." >&2; };
+      fi
+    when: "[= _copier_operation == 'copy' =]"
+
+_message_after_copy: |
+  Project "[= app_name =]" ([= framework_title =]) generated in [= _copier_conf.dst_path =]
+
+app_name:
+  type: str
+  help: Application name (kebab-case — used for the package, the containers and the page title)
+  placeholder: my-app
+  validator: >-
+    [% if not (app_name | regex_search('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')) %]
+    Use lowercase letters, digits and single dashes; start with a letter (e.g. my-app).
+    [% endif %]
+
+framework:
+  type: str
+  help: >-
+    react: a single-page app (Vite, TanStack Router) served as static files;
+    next: server rendering (Next.js App Router) on a Node.js server
+  choices:
+    React (Vite): react
+    Next.js: next
+  default: react
+
+node_version:
+  type: str
+  help: Node.js version, an LTS line
+  choices:
+    - "24"
+    - "26"
+  default: "24"
+
+container:
+  type: str
+  help: Container engine used by the local stack
+  choices:
+    Docker: docker
+    Podman: podman
+  default: docker
+
+git_repo:
+  type: str
+  help: Git hosting platform (decides which CI pipeline is generated)
+  choices:
+    GitHub (Actions): github
+    GitLab (CI/CD): gitlab
+  default: gitlab
+
+description:
+  type: str
+  help: One-line project description
+  default: "[= app_name =] - a web application"
+
+author_name:
+  type: str
+  help: Author name
+  default: ""
+
+author_email:
+  type: str
+  help: Author email
+  default: ""
+
+# --- computed values (never asked, never stored) ---
+framework_title:
+  type: str
+  when: false
+  default: "[= {'react': 'React', 'next': 'Next.js'}[framework] =]"
+
+compose_file:
+  type: str
+  when: false
+  default: "[= 'compose.yml' if container == 'podman' else 'docker-compose.yml' =]"
+
+container_file:
+  type: str
+  when: false
+  default: "[= 'Containerfile' if container == 'podman' else 'Dockerfile' =]"
+
+ci_file:
+  type: str
+  when: false
+  default: "[= {'github': '.github/workflows/ci.yml', 'gitlab': '.gitlab-ci.yml'}[git_repo] =]"
+
+# The port the production container listens on.
+container_port:
+  type: str
+  when: false
+  default: "[= {'react': '8080', 'next': '3000'}[framework] =]"

@@ -1,0 +1,25 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { z } from 'zod';
+import { dummyQueries } from '@/entities/dummy';
+import { DummiesPage } from '@/pages/dummies';
+
+export const Route = createFileRoute('/dummies')({
+  validateSearch: z.object({ page: z.number().int().positive().optional().catch(undefined) }),
+  loaderDeps: ({ search }) => ({ page: search.page ?? 1 }),
+  // Starts the request while the code of the page loads. Not awaited: the page shows its own
+  // loading and error states.
+  loader: ({ context, deps }) => {
+    void context.queryClient.prefetchQuery(dummyQueries.list(deps.page));
+  },
+  component: DummiesRoute,
+});
+
+function DummiesRoute() {
+  const { page = 1 } = Route.useSearch();
+  return (
+    <>
+      <title>Dummies · [= app_name =]</title>
+      <DummiesPage page={page} />
+    </>
+  );
+}

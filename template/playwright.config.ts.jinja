@@ -1,0 +1,39 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Its own ports, so the tests can run next to `task run`.
+const port = Number(process.env.E2E_PORT ?? 4173);
+const mockPort = port + 1;
+// Set it to test something already running, such as the containers.
+const runningUrl = process.env.E2E_BASE_URL;
+const baseURL = runningUrl ?? `http://localhost:${port}`;
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: { baseURL, trace: 'on-first-retry' },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // The production build, against the mock API.
+  webServer: runningUrl
+    ? []
+    : [
+        {
+          command: 'node mocks/server.ts',
+          env: { PORT: String(mockPort) },
+          url: `http://localhost:${mockPort}/health`,
+          reuseExistingServer: false,
+        },
+        {
+[%- if framework == 'react' %]
+          command: `./node_modules/.bin/vite preview --port ${port}`,
+[%- else %]
+          command: `./node_modules/.bin/next start --port ${port}`,
+[%- endif %]
+          env: { API_URL: `http://localhost:${mockPort}` },
+          url: baseURL,
+          reuseExistingServer: false,
+        },
+      ],
+});

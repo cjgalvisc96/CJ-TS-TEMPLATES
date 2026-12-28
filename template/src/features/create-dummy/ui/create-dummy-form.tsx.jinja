@@ -1,0 +1,40 @@
+[% if framework == 'next' %]'use client';
+
+[% endif %]import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { Alert, Button, TextField } from '@/shared/ui';
+import { useCreateDummy } from '../api/use-create-dummy';
+import { type CreateDummyInput, createDummySchema } from '../model/schema';
+
+export function CreateDummyForm() {
+  const createDummy = useCreateDummy();
+  const { register, handleSubmit, reset, formState } = useForm<CreateDummyInput>({
+    resolver: zodResolver(createDummySchema),
+    defaultValues: { name: '', description: '' },
+  });
+
+  const submit = handleSubmit((input) => createDummy.mutate(input, { onSuccess: () => reset() }));
+
+  return (
+    <form onSubmit={submit} noValidate aria-label="Create a dummy" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <TextField
+          label="Name"
+          className="flex-1"
+          error={formState.errors.name?.message}
+          {...register('name')}
+        />
+        <TextField
+          label="Description (optional)"
+          className="flex-1"
+          error={formState.errors.description?.message}
+          {...register('description')}
+        />
+      </div>
+      {createDummy.isError && <Alert>Could not create it: {createDummy.error.message}</Alert>}
+      <Button type="submit" disabled={createDummy.isPending} className="self-start">
+        {createDummy.isPending ? 'Creating…' : 'Create'}
+      </Button>
+    </form>
+  );
+}

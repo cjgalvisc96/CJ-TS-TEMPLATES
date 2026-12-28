@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: Scripts (shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck scripts/*.sh
+
+  born-green:
+    name: Gate (${{ matrix.framework }}, ${{ matrix.options }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [react, next]
+        options: ["GIT_REPO=gitlab", "GIT_REPO=github CONTAINER=podman NODE_VERSION=26"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task test FRAMEWORK=${{ matrix.framework }} ${{ matrix.options }}
+
+  security:
+    name: Security of a generated app (${{ matrix.framework }}, ${{ matrix.gate }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [react, next]
+        gate: ["check:security", "check:image"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task create-app APP=demo FRAMEWORK=${{ matrix.framework }} OUTPUT="$RUNNER_TEMP" TEMPLATE=local
+      - run: task ${{ matrix.gate }}
+        working-directory: ${{ runner.temp }}/demo
+
+  stack:
+    name: Stack (${{ matrix.framework }}, ${{ matrix.container }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {framework: react, container: docker}
+          - {framework: next, container: docker}
+          - {framework: react, container: podman}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - if: matrix.container == 'podman'
+        run: systemctl --user start podman.socket
+      - run: task test:stack FRAMEWORK=${{ matrix.framework }} CONTAINER=${{ matrix.container }}
+
+  update:
+    name: Update a generated project
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: task test:update

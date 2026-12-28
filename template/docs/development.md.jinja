@@ -1,0 +1,61 @@
+# Development
+
+Run `task` to list every task.
+
+| Task | What it does |
+|------|--------------|
+| `task env:create` | Install the dependencies, seed `.env` |
+| `task run` | The app with hot reload on http://localhost:3000, against a mock API |
+| `task run:live` | The same, against the real API at `API_URL` |
+| `task fix:linter` | Auto-fix lint issues and format |
+| `task test:watch` | Run the affected tests on every change |
+| `task check:all` | Every gate that needs no browser and no container |
+
+pnpm needs no installation: the tasks fetch the version of `package.json`. To add a dependency:
+`npx pnpm add <name>`. Versions younger than a week are refused (`pnpm-workspace.yaml`).
+
+## The mock API
+
+`mocks/handlers.ts` describes the API this app expects, once, for everything that needs one:
+`task run`, the component tests and the end-to-end tests. It keeps its data in memory, so restarting
+it starts over.
+
+## Tests
+
+| Tier | Path | What it covers |
+|------|------|----------------|
+| Component and unit | `src/**/*.test.tsx` | What the user sees and does, with the API mocked at the network |
+| Architecture | `tests/architecture` | The agent harness matches the project |
+| End to end | `e2e` | Main journeys, accessibility and console errors, in Chromium on the production build |
+
+```bash
+task test:unit -- src/features
+task test:coverage
+task test:e2e -- --headed
+```
+
+The end-to-end tests use the ports 4173 and 4174; `E2E_PORT` moves them.
+
+## Quality gates
+
+| Task | Tool |
+|------|------|
+| `task check:linter` | Biome: lint, accessibility, import and class order, format |
+| `task check:types` | tsc, strict |
+| `task check:deadcode` | Knip: unused files, exports and dependencies |
+| `task test:coverage` | Vitest |
+| `task check:architecture` | Steiger |
+| `task check:build` | the production build and its size budget |
+| `task test:e2e` | Playwright and axe |
+| `task check:security` | Trivy: known vulnerabilities, secrets, misconfiguration |
+| `task check:image` | Trivy, on the production image |
+
+`task check:all` runs the first six. CI (`[= ci_file =]`) runs [= 'them all' if git_repo == 'github' else 'all but `check:image`' =] as independent jobs.
+
+## Updating from the template
+
+`task template:check` tells whether the template has a newer version. `task template:update`
+merges it into the project: it compares the template version you have with the new one and applies
+only the difference, so your own changes stay. Where both changed the same lines it leaves
+conflict markers, as git does. Run it on a clean working tree, then review, run
+`task check:all` and commit.

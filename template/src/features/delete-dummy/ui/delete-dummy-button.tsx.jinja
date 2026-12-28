@@ -1,0 +1,49 @@
+[% if framework == 'next' %]'use client';
+
+[% endif %]import { useId, useRef } from 'react';
+import type { Dummy } from '@/entities/dummy';
+import { Alert, Button } from '@/shared/ui';
+import { useDeleteDummy } from '../api/use-delete-dummy';
+
+/** Asks first, in a native dialog: the browser traps the focus and closes it with Escape. */
+export function DeleteDummyButton({ dummy }: { dummy: Dummy }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const deleteDummy = useDeleteDummy();
+
+  return (
+    <>
+      <Button
+        variant="secondary"
+        aria-label={`Delete ${dummy.name}`}
+        onClick={() => dialog.current?.showModal()}
+      >
+        Delete
+      </Button>
+      <dialog
+        ref={dialog}
+        aria-labelledby={titleId}
+        className="border-line bg-surface text-ink m-auto w-full max-w-sm rounded-lg border p-6 backdrop:bg-black/50"
+      >
+        <div className="flex flex-col gap-4">
+          <h2 id={titleId} className="font-medium break-words">
+            Delete “{dummy.name}”?
+          </h2>
+          {deleteDummy.isError && <Alert>Could not delete it: {deleteDummy.error.message}</Alert>}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => dialog.current?.close()}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={deleteDummy.isPending}
+              onClick={() => deleteDummy.mutate(dummy.id)}
+            >
+              {deleteDummy.isPending ? 'Deleting…' : 'Yes, delete it'}
+            </Button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}

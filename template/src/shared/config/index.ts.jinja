@@ -1,0 +1,4 @@
+export { APP_NAME } from './app';
+[%- if framework == 'next' %]
+export { serverEnv } from './env';
+[%- endif %]

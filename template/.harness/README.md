@@ -1,0 +1,39 @@
+# Agent Harness
+
+Everything an AI coding agent needs to work on this project, whichever model or tool drives it:
+
+```
+.harness/
+├── rules/      # always-on constraints: architecture, coding style, testing, operations
+├── skills/     # step-by-step procedures, loaded when needed: add a slice, a page
+├── agents/     # specialists to delegate to: architect (reviews), tester (writes tests)
+├── commands/   # runnable workflows: the quality gate
+└── hooks/      # scripts a tool runs by itself: lint and format each edited file
+```
+
+`AGENTS.md` at the project root is the entry point most tools read. `CLAUDE.md` and
+`.claude/{rules,skills,agents,commands}` are symlinks to these files, so there is one copy of
+everything. Only `.claude/settings.json` is specific to one tool: it connects the hook, allows the
+quality-gate tasks and denies reading `.env`.
+
+## What enforces what
+
+Guidance can be forgotten, so whatever can be checked is checked:
+
+| Rule | Enforced by |
+|------|-------------|
+| Layer direction, slice isolation, public APIs | `task check:architecture` |
+| Style, hooks, accessibility of the markup | the edit hook, `task check:linter` |
+| Types, dead code | `task check:types`, `task check:deadcode` |
+| Tests and coverage | `task test:coverage` |
+| Real browser behaviour, contrast, console errors | `task test:e2e` |
+| Size of what the visitor downloads | `task check:build` |
+| Known vulnerabilities, committed secrets | `task check:security` |
+| This harness: every task, link and skill it names exists | `tests/architecture/harness.test.ts` |
+
+## Keeping it useful
+
+- Add a rule when an agent repeats a mistake, and prefer a check over a sentence.
+- Add a skill for a procedure done more than twice, and an agent only for work that gains from a
+  fresh context, such as a review.
+- Delete what no longer earns its place: every rule is read in every session.

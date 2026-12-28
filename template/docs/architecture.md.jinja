@@ -1,0 +1,79 @@
+# Architecture
+
+The app follows [Feature-Sliced Design](https://feature-sliced.design/): code is split by what it
+means to the business, not by whether it is a component, a hook or a type. A layer only imports from
+the ones below it.
+
+```mermaid
+flowchart TD
+    A["app — routes, providers, styles"] --> P["pages — one per screen"]
+    P --> W["widgets — header"]
+    W --> F["features — create-dummy, delete-dummy"]
+    F --> E["entities — dummy"]
+    E --> S["shared — UI kit, HTTP client, settings"]
+```
+
+Why this and not the domain, application and infrastructure layers of a backend: the rules of the
+business live in the API. What grows in a frontend is the number of screens and actions, and this
+keeps each one separate, so changing or deleting one does not touch the others.
+
+## Slices
+
+Inside a layer, each folder is a slice. Slices of one layer do not import each other, and a slice is
+used only through its `index.ts`. `task check:architecture` enforces both with
+[Steiger](https://github.com/feature-sliced/steiger).
+
+```
+src/features/create-dummy/
+├── model/schema.ts              # what the form accepts
+├── api/use-create-dummy.ts      # the mutation
+├── ui/create-dummy-form.tsx     # what the user sees
+└── index.ts                     # the public API: only the form
+```
+
+When an entity has to show an action, the action comes in as a prop: `DummyCard` has `actions`, and
+the page puts `DeleteDummyButton` there.
+
+## Data
+
+```mermaid
+flowchart LR
+    U["page"] -->|useQuery| Q["TanStack Query"]
+    M["feature"] -->|useMutation| H
+    Q --> H["shared/api/http.ts"]
+    M -.->|invalidates| Q
+    H -->|"/api, same origin"| X["[= 'Vite or nginx' if framework == 'react' else 'proxy.ts' =]"]
+    X -->|API_URL| B["API"]
+```
+
+| State | Where it lives |
+|---|---|
+| Data of the API | TanStack Query; reads are defined once in `entities/*/api` |
+| What a link should restore (the page of a list) | the URL |
+| A form being filled in | React Hook Form |
+| Everything else | `useState`, in the closest component |
+
+There is no global store, because nothing needs one.
+
+Every answer of the API is checked against a zod schema, so a broken contract fails where the data
+enters, with a message that says which field is wrong.
+[%- if framework == 'next' %]
+
+## Server rendering
+
+A file in `app/` reads the URL, prefetches the queries of the page and renders it inside
+`HydrationBoundary`, so the first response already has the data. The components read the same query
+with `useQuery`, which takes over in the browser. When the API fails during rendering, the page is
+sent without the data and the browser asks again.
+
+The root `app/` folder is Next.js's; `src/app` and `src/pages` are layers of this architecture.
+Next.js ignores them only because `app/` and `pages/` exist at the root, so keep both, even though
+`pages/` is empty.
+[%- else %]
+
+## Routes
+
+`src/app/routes/` holds one file per route, and the router generates
+`src/app/route-tree.gen.ts` from them: links and parameters are typed, and the code of each route is
+its own chunk. A route starts loading its data when the pointer is over its link.
+[%- endif %]

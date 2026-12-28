@@ -1,0 +1,69 @@
+import { HttpResponse, http } from 'msw';
+import { describe, expect, it[= ', vi' if framework == 'next' else '' =] } from 'vitest';
+import { z } from 'zod';
+import { server } from '../../../tests/server';
+import { request } from './http';
+
+describe('request', () => {
+  it('sends the query and the body, and returns the checked answer', async () => {
+    server.use(
+      http.post('*/api/v1/echo', async ({ request }) =>
+        HttpResponse.json({
+          page: new URL(request.url).searchParams.get('page'),
+          body: await request.json(),
+        }),
+      ),
+    );
+    const schema = z.object({ page: z.string(), body: z.object({ a: z.number() }) });
+
+    const answer = await request(schema, '/echo', {
+      method: 'POST',
+      query: { page: 2 },
+      body: { a: 1 },
+      signal: new AbortController().signal,
+    });
+
+    expect(answer).toEqual({ page: '2', body: { a: 1 } });
+  });
+
+  it('rejects an answer that breaks the contract', async () => {
+    server.use(http.get('*/api/v1/thing', () => HttpResponse.json({ id: 1 })));
+
+    await expect(request(z.object({ id: z.string() }), '/thing')).rejects.toThrow(z.ZodError);
+  });
+
+  it('turns an error answer into an ApiError with the detail of the API', async () => {
+    server.use(
+      http.get('*/api/v1/thing', () => HttpResponse.json({ detail: 'Gone' }, { status: 404 })),
+    );
+
+    await expect(request(z.unknown(), '/thing')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 404,
+      message: 'Gone',
+    });
+  });
+
+  it('survives an error answer that is not JSON', async () => {
+    server.use(http.get('*/api/v1/thing', () => new HttpResponse('<html>', { status: 502 })));
+
+    await expect(request(z.unknown(), '/thing')).rejects.toMatchObject({
+      status: 502,
+      message: 'The API answered 502',
+    });
+  });
+[%- if framework == 'next' %]
+
+  it('calls API_URL directly when it runs on the server', async () => {
+    server.use(http.get('http://backend:9000/api/v1/thing', () => HttpResponse.json('direct')));
+    vi.stubEnv('API_URL', 'http://backend:9000');
+    vi.stubGlobal('window', undefined);
+    try {
+      await expect(request(z.string(), '/thing')).resolves.toBe('direct');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+[%- endif %]
+});

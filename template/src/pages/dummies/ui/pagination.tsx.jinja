@@ -1,0 +1,27 @@
+[% if framework == 'next' %]import Link from 'next/link';
+[% else %]import { Link } from '@tanstack/react-router';
+[% endif %]import { buttonVariants } from '@/shared/ui';
+
+/** Links, not buttons: the page is in the URL, so it can be shared, reloaded and gone back to. */
+export function Pagination({ page, pageCount }: { page: number; pageCount: number }) {
+  if (page === 1 && pageCount <= 1) return null;
+
+  const className = buttonVariants({ variant: 'secondary' });
+  return (
+    <nav aria-label="Pagination" className="flex items-center gap-4 text-sm">
+      {page > 1 && (
+        <Link [= "href={{ pathname: '/dummies', query: { page: page - 1 } }}" if framework == 'next' else 'to="/dummies" search={{ page: page - 1 }}' =] className={className}>
+          Previous
+        </Link>
+      )}
+      <span>
+        Page {page} of {Math.max(pageCount, 1)}
+      </span>
+      {page < pageCount && (
+        <Link [= "href={{ pathname: '/dummies', query: { page: page + 1 } }}" if framework == 'next' else 'to="/dummies" search={{ page: page + 1 }}' =] className={className}>
+          Next
+        </Link>
+      )}
+    </nav>
+  );
+}

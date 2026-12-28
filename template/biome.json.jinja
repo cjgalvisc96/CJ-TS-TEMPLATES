@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": ["**", "!**/*.gen.ts", "!pnpm-lock.yaml", "!public"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "javascript": { "formatter": { "quoteStyle": "single" } },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "linter": {
+    "domains": { "react": "recommended", [= '"next": "recommended", ' if framework == 'next' else '' =]"test": "recommended", "project": "recommended" },
+    "rules": {
+      "preset": "recommended",
+      "suspicious": { "noConsole": "error", "noImportCycles": "error" },
+      "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" },
+      "style": { "useImportType": "error", "useFilenamingConvention": "error" },
+      "nursery": {
+        "useTailwindSortedClasses": "error",
+        "noTailwindConflictingClasses": "error",
+        "noTailwindRawColors": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [[= '"src/app/routes/**", ' if framework == 'react' else '' =]"mocks/server.ts", ".harness/hooks/**"],
+      "linter": {
+        "rules": { "suspicious": { "noConsole": "off" }, "style": { "useFilenamingConvention": "off" } }
+      }
+    }
+  ]
+}

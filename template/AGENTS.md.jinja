@@ -1,0 +1,25 @@
+# [= app_name =] — instructions for AI agents
+
+[= description =]. A TypeScript frontend on [= 'React (Vite, TanStack Router)' if framework == 'react' else 'Next.js (App Router)' =], organised with
+Feature-Sliced Design.
+
+All guidance for agents lives in [`.harness/`](.harness/README.md) and applies to any model or tool:
+
+- **Start here:** [`.harness/README.md`](.harness/README.md) — what is in the harness and what enforces each rule.
+- **Rules (always apply):** [`architecture`](.harness/rules/architecture.md),
+  [`coding style`](.harness/rules/coding-style.md), [`testing`](.harness/rules/testing.md),
+  [`operations`](.harness/rules/operations.md).
+- **Design principles:** KISS, YAGNI, low coupling, high cohesion and legibility —
+  overengineering is a defect. Details in the coding-style rule.
+- **Procedures:** [`add a slice`](.harness/skills/add-slice/SKILL.md) (an entity or a feature),
+  [`add a page`](.harness/skills/add-page/SKILL.md).
+- **Specialists:** [`architect`](.harness/agents/architect.md) reviews structural changes,
+  [`tester`](.harness/agents/tester.md) finds and writes missing tests.
+- **Before finishing any change:** run `task check:all`
+  ([`quality gate`](.harness/commands/quality-gate.md)).
+[%- if framework == 'next' %]
+- **Next.js changes between versions:** read the guide in `node_modules/next/dist/docs/` before using
+  one of its APIs from memory.
+[%- endif %]
+
+`task help` lists every task; `docs/` explains the architecture, development and operations.

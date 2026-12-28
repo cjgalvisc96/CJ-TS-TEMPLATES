@@ -1,0 +1,13 @@
+import { type NextRequest, NextResponse } from 'next/server';
+import { serverEnv } from '@/shared/config';
+
+/**
+ * Forwards /api to the backend. The browser only ever calls its own origin, so there is no CORS
+ * to configure; API_URL is read on each request, so one image runs in every environment.
+ */
+export function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  return NextResponse.rewrite(new URL(`${pathname}${search}`, serverEnv().API_URL));
+}
+
+export const config = { matcher: '/api/:path*' };

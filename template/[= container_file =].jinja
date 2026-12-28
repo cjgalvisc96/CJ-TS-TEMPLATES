@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+
+# --- Deps: every dependency, cached on the lockfile -------------------------
+FROM docker.io/library/node:[= node_version =]-alpine AS deps
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=cache,target=/pnpm-store \
+    npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile --store-dir /pnpm-store
+
+# --- Mock API: only for the local stack --------------------------------------
+FROM deps AS mock-api
+COPY mocks ./mocks
+ENV PORT=8000
+USER node
+EXPOSE 8000
+CMD ["node", "mocks/server.ts"]
+
+# --- Build -------------------------------------------------------------------
+FROM deps AS build
+COPY . .
+[%- if framework == 'react' %]
+RUN ./node_modules/.bin/vite build
+
+# --- Prod: static files behind nginx, which also forwards /api ---------------
+FROM docker.io/nginxinc/nginx-unprivileged:1.31.7-alpine AS prod
+# Security fixes released since the base image was built.
+USER root
+RUN apk upgrade --no-cache
+USER 101
+# Fills ${NGINX_LOCAL_RESOLVERS}, the DNS servers of the container.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+COPY nginx/default.conf.template /etc/nginx/templates/
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 8080
+[%- else %]
+RUN NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 ./node_modules/.bin/next build
+
+# --- Prod: the server and only what it needs ---------------------------------
+FROM docker.io/library/node:[= node_version =]-alpine AS prod
+WORKDIR /app
+# Security fixes released since the base image was built; npm is not needed at run time.
+RUN apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn*
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+COPY --from=build --chown=node /app/.next/standalone ./
+COPY --from=build --chown=node /app/.next/static ./.next/static
+COPY --from=build --chown=node /app/public ./public
+USER node
+EXPOSE 3000
+CMD ["node", "server.js"]
+[%- endif %]

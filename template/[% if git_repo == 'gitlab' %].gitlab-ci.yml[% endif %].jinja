@@ -1,0 +1,79 @@
+# Every gate is its own job: they run in parallel in a single stage and report
+# independently, so one failure never hides another. Each job runs the same
+# Taskfile target you run locally.
+
+stages:
+  - check
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+default:
+  image: node:[= node_version =]-slim
+  interruptible: true
+  cache:
+    key:
+      files:
+        - pnpm-lock.yaml
+    paths:
+      - .pnpm-store
+  before_script:
+    # Task (https://taskfile.dev) and the pnpm of package.json, so the jobs need no extra tooling.
+    - npm install --global --silent @go-task/cli "$(node -p 'require("./package.json").packageManager')"
+    # Fail when pnpm-lock.yaml does not match package.json, instead of updating it.
+    - pnpm install --frozen-lockfile --store-dir .pnpm-store
+
+lint:
+  stage: check
+  script:
+    - task check:linter
+
+types:
+  stage: check
+  script:
+    - task check:types
+
+deadcode:
+  stage: check
+  script:
+    - task check:deadcode
+
+architecture:
+  stage: check
+  script:
+    - task check:architecture
+
+tests:
+  stage: check
+  script:
+    - task test:coverage
+  coverage: '/All files\s*\|\s*([\d.]+)/'
+
+e2e:
+  stage: check
+  script:
+    - task test:e2e
+  artifacts:
+    when: on_failure
+    paths:
+      - playwright-report
+    expire_in: 1 week
+
+build:
+  stage: check
+  script:
+    - task check:build
+
+# The same scan as `task check:security`, on the scanner's own image. (`task check:image`
+# needs a container engine, which shared runners do not offer without extra privileges.)
+security:
+  stage: check
+  image:
+    name: docker.io/aquasec/trivy:0.77.0
+    entrypoint: [""]
+  cache: []
+  before_script: []
+  script:
+    - trivy fs --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln,secret,misconfig .

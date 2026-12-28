@@ -1,0 +1,43 @@
+[% if framework == 'next' %]'use client';
+
+[% endif %]import { useQuery } from '@tanstack/react-query';
+import { DUMMIES_PER_PAGE, DummyCard, dummyQueries } from '@/entities/dummy';
+import { DeleteDummyButton } from '@/features/delete-dummy';
+import { Alert, Button } from '@/shared/ui';
+import { Pagination } from './pagination';
+
+export function DummyList({ page }: { page: number }) {
+  const { data, isPending, refetch } = useQuery(dummyQueries.list(page));
+
+  if (isPending) return <p role="status">Loading…</p>;
+  if (!data) {
+    return (
+      <Alert>
+        Could not load the dummies.
+        <Button variant="secondary" onClick={() => refetch()}>
+          Try again
+        </Button>
+      </Alert>
+    );
+  }
+
+  return (
+    <section aria-labelledby="dummy-list" className="flex flex-col gap-4">
+      <h2 id="dummy-list" className="text-muted text-sm">
+        {data.total === 1 ? '1 dummy' : `${data.total} dummies`}
+      </h2>
+      {data.items.length === 0 ? (
+        <p className="text-muted">Nothing here yet.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {data.items.map((dummy) => (
+            <li key={dummy.id}>
+              <DummyCard dummy={dummy} actions={<DeleteDummyButton dummy={dummy} />} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <Pagination page={page} pageCount={Math.ceil(data.total / DUMMIES_PER_PAGE)} />
+    </section>
+  );
+}

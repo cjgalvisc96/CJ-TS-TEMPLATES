@@ -1,0 +1,19 @@
+[% if framework == 'next' %]import Link from 'next/link';
+[% else %]import { Link } from '@tanstack/react-router';
+[% endif %]import { APP_NAME } from '@/shared/config';
+import { buttonVariants } from '@/shared/ui';
+
+export function HomePage() {
+  return (
+    <main className="mx-auto flex max-w-3xl flex-col items-start gap-4 px-4 py-16">
+      <h1 className="text-3xl font-semibold tracking-tight">{APP_NAME}</h1>
+      <p className="text-muted">
+        This page lives in <code>src/pages/home</code>. The dummies are a complete example to copy,
+        rename or delete.
+      </p>
+      <Link [= 'href' if framework == 'next' else 'to' =]="/dummies" className={buttonVariants()}>
+        See the example
+      </Link>
+    </main>
+  );
+}

@@ -1,0 +1,209 @@
+version: "3"
+
+vars:
+  BIN: "./node_modules/.bin"
+  # The version of pnpm is the one in package.json; npx brings it, so nothing is installed globally.
+  PNPM: "npx --yes $(node -p 'require(\"./package.json\").packageManager')"
+  COPIER: "uvx --from 'copier>=9.19,<10' copier"
+  CONTAINER: "[= container =]"
+  COMPOSE: "[= container =] compose"
+  # One scanner for dependencies, secrets, the image and its build file.
+  # renovate: datasource=docker depName=docker.io/aquasec/trivy
+  TRIVY_VERSION: "0.77.0"
+  TRIVY: "{{.CONTAINER}} run --rm -v trivy-cache:/root/.cache -v $PWD:/src:ro -w /src docker.io/aquasec/trivy:{{.TRIVY_VERSION}}"
+  TRIVY_FLAGS: "--quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1"
+  HOST_PORT: '{{.HOST_PORT | default "3000"}}'
+  MOCK_PORT: '{{.MOCK_PORT | default "8100"}}'
+[%- if framework == 'next' %]
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+[%- endif %]
+
+dotenv: [".env"]
+
+silent: true
+
+tasks:
+  default:
+    desc: List available tasks
+    aliases: [help]
+    cmds:
+      - task --list-all
+
+  env:create:
+    desc: Install the dependencies (pnpm) and seed .env
+    preconditions:
+      - sh: command -v node
+        msg: "Node.js not found. Install: https://nodejs.org/en/download"
+    cmds:
+      - "{{.PNPM}} install"
+      - "[ -f .env ] || cp .env.example .env"
+
+  # --- Development -------------------------------------------------------------
+  run:
+    desc: Run the app with hot reload on http://localhost:3000, against a mock API
+    deps:
+      - run:mock
+      - task: run:live
+        vars: { API: "http://localhost:{{.MOCK_PORT}}" }
+
+  run:live:
+    desc: Run the app with hot reload, against the real API at API_URL (.env)
+    cmds:
+      - "{{if .API}}API_URL={{.API}} {{end}}{{.BIN}}/[= 'vite' if framework == 'react' else 'next dev' =]"
+
+  run:mock:
+    desc: Run only the mock API, on http://localhost:8100
+    cmds:
+      - PORT={{.MOCK_PORT}} node --watch mocks/server.ts
+
+  # --- Quality gates -----------------------------------------------------------
+  check:linter:
+    desc: Lint, import order and formatting (biome)
+    cmds:
+      - "{{.BIN}}/biome check --error-on-warnings"
+
+  check:types:
+    desc: Static type checking (tsc)
+    cmds:
+[%- if framework == 'next' %]
+      # The types of the routes, which tsc needs, are generated.
+      - "{{.BIN}}/next typegen > /dev/null"
+[%- endif %]
+      - "{{.BIN}}/tsc --noEmit"
+
+  check:deadcode:
+    desc: Detect unused files, exports and dependencies (knip)
+    cmds:
+      - "{{.BIN}}/knip"
+
+  check:architecture:
+    desc: Enforce the layers and the public APIs of the slices (steiger), and that the harness is true
+    cmds:
+      - "{{.BIN}}/steiger ./src --fail-on-warnings"
+      - "{{.BIN}}/vitest run --project architecture"
+
+  check:build:
+    desc: Build for production and check the size budget (.size-limit.json)
+    cmds:
+      - "{{.BIN}}/[= 'vite build' if framework == 'react' else 'next build' =]"
+      - "{{.BIN}}/size-limit"
+
+  check:security:
+    desc: Scan dependencies for known vulnerabilities, and the files for secrets and misconfiguration (trivy)
+    cmds:
+      - "{{.TRIVY}} fs {{.TRIVY_FLAGS}} --scanners vuln,secret,misconfig --skip-dirs node_modules --skip-dirs [= 'dist' if framework == 'react' else '.next' =] --skip-files .env ."
+
+  check:image:
+    desc: Build the production image and scan it (trivy)
+    cmds:
+      - defer: rm -f .image.tar
+      - "{{.CONTAINER}} build --file [= container_file =] --target prod --tag local/[= app_name =]:prod ."
+      - "{{.CONTAINER}} save --output .image.tar local/[= app_name =]:prod"
+      - "{{.TRIVY}} image {{.TRIVY_FLAGS}} --scanners vuln --input .image.tar"
+
+  check:all:
+    desc: Run every gate — lint, types, dead code, tests + coverage, architecture, build + size
+    cmds:
+      - task: check:linter
+      - task: check:types
+      - task: check:deadcode
+      - task: test:coverage
+      - task: check:architecture
+      - task: check:build
+
+  fix:linter:
+    desc: Auto-fix lint issues and format code (biome)
+    cmds:
+      - "{{.BIN}}/biome check --write"
+
+  # --- Tests -------------------------------------------------------------------
+  test:unit:
+    desc: Run the unit and component tests (narrow with -- src/pages)
+    cmds:
+      - "{{.BIN}}/vitest run {{.CLI_ARGS}}"
+
+  test:watch:
+    desc: Run the tests that a change affects, on every change
+    cmds:
+      - "{{.BIN}}/vitest"
+
+  test:coverage:
+    desc: Run the tests with coverage (thresholds enforced in vitest.config.ts)
+    cmds:
+      - "{{.BIN}}/vitest run --coverage"
+
+  test:e2e:
+    desc: Build the app and test it in a real browser, against the mock API (playwright)
+    cmds:
+      - "{{.BIN}}/playwright install {{if .CI}}--with-deps {{end}}--only-shell chromium"
+      - "{{.BIN}}/[= 'vite build' if framework == 'react' else 'next build' =]"
+      - "{{.BIN}}/playwright test {{.CLI_ARGS}}"
+
+  clean:cache:
+    desc: Remove the dependencies, the builds and all tooling caches
+    cmds:
+      - rm -rf node_modules [= 'dist .tanstack' if framework == 'react' else '.next' =] coverage playwright-report test-results
+
+  # --- Local stack ([= container =]) ---------------------------------------------------
+  [= container =]:_check:
+    internal: true
+    preconditions:
+      - sh: command -v {{.CONTAINER}}
+[%- if container == 'podman' %]
+        msg: "Podman not found. Install: https://podman.io/docs/installation"
+[%- else %]
+        msg: "Docker not found. Install: https://docs.docker.com/engine/install/"
+[%- endif %]
+    cmds:
+      - "[ -f .env ] || cp .env.example .env"
+
+  [= container =]:up:
+    desc: Build and start the production image and a mock API
+    deps: [[= container =]:_check]
+    cmds:
+      - "{{.COMPOSE}} up -d --build --wait"
+      - echo "The app is up → http://localhost:{{.HOST_PORT}}  (logs — task [= container =]:logs)"
+
+  [= container =]:down:
+    desc: Stop and remove the containers
+    cmds:
+      - "{{.COMPOSE}} down"
+
+  [= container =]:logs:
+    desc: Tail logs from all services
+    cmds:
+      - "{{.COMPOSE}} logs -f"
+
+  [= container =]:smoke:
+    desc: Verify the running stack — /healthz, a page, and the API through the app
+    cmds:
+      - |
+        set -e
+        base="http://localhost:{{.HOST_PORT}}"
+        echo "GET /healthz"; curl -fsS "$base/healthz"; echo
+        echo "GET /dummies"; curl -fsS "$base/dummies" | grep -q '<title>' && echo "a page"
+        echo "GET /api/v1/dummies"; curl -fsS "$base/api/v1/dummies?limit=1"; echo
+        echo "Stack is healthy."
+
+  [= container =]:prune:
+    desc: Remove ALL of this project's containers, images and networks
+    cmds:
+      - "{{.COMPOSE}} down -v --remove-orphans --rmi local"
+
+  # --- Template ----------------------------------------------------------------
+  template:check:
+    desc: Tell whether a newer version of the template this project came from exists
+    cmds:
+      - "{{.COPIER}} check-update"
+
+  template:update:
+    desc: Bring the project up to the latest template version, keeping local changes (VERSION=v1.2.0 for one)
+    preconditions:
+      - sh: test -z "$(git status --porcelain)"
+        msg: "Commit or stash your changes first, so the update can be reviewed on its own."
+    cmds:
+      - "{{.COPIER}} update --trust --defaults{{if .VERSION}} --vcs-ref {{.VERSION}}{{end}}"
+      - "{{.PNPM}} install --no-frozen-lockfile"
+      - echo "Review with git diff, resolve any conflict markers, run — task check:all — and commit."

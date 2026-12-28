@@ -1,0 +1,24 @@
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { QueryProvider } from '@/app/query-provider';
+import { Header } from '@/widgets/header';
+import '@/app/styles.css';
+
+export const metadata: Metadata = {
+  title: { default: '[= app_name =]', template: '%s · [= app_name =]' },
+  description: "[= description | replace('\\', '\\\\') | replace('"', '\\"') =]",
+  icons: '/favicon.svg',
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <QueryProvider>
+          <Header />
+          {children}
+        </QueryProvider>
+      </body>
+    </html>
+  );
+}

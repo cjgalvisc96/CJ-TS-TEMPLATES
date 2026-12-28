@@ -1,0 +1,30 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+[%- if framework == 'react' %]
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
+[%- endif %]
+import { render } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+
+/** Renders `ui` with what the app provides around it, and returns a user to act with. */
+export function renderApp(ui: ReactElement) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+[%- if framework == 'react' %]
+  // <Link> needs a router. It renders asynchronously: look for the first element with findBy…
+  const router = createRouter({
+    routeTree: createRootRoute({ component: () => ui }),
+    history: createMemoryHistory(),
+  });
+[%- endif %]
+  render(
+    <QueryClientProvider client={queryClient}>
+      [= '<RouterProvider router={router as never} />' if framework == 'react' else '{ui}' =]
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}

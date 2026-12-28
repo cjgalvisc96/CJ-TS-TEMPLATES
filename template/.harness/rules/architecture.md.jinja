@@ -1,0 +1,64 @@
+# Rule: Architecture
+
+[Feature-Sliced Design](https://feature-sliced.design/), enforced by Steiger
+(`task check:architecture`). Do not turn a rule off to make a change pass — fix the change.
+
+## Layers
+
+A module imports only from layers **below** its own:
+
+| Layer | Holds | Example |
+|-------|-------|---------|
+[%- if framework == 'react' %]
+| `src/app` | routes, the router, providers, global styles | `routes/dummies.tsx` |
+[%- else %]
+| `app/` and `src/app` | Next.js routes; providers and global styles | `app/dummies/page.tsx` |
+[%- endif %]
+| `src/pages` | one slice per screen: composes the layers below | `dummies` |
+| `src/widgets` | large blocks that several pages use | `header` |
+| `src/features` | something the user **does** | `create-dummy` |
+| `src/entities` | something the business **has** | `dummy` |
+| `src/shared` | no business knowledge: UI kit, HTTP client, settings | `ui/button.tsx` |
+
+## Slices
+
+- Inside a layer, each folder is a **slice**, and slices of one layer never import each other. To
+  combine two, do it in a layer above: `DummyCard` takes its `actions` as a prop, and the page
+  passes the delete button in.
+- A slice is used only through its `index.ts`. Inside it, import by relative path; from outside,
+  `@/entities/dummy`.
+- Within a slice, files are grouped by purpose: `ui/` components, `api/` requests, `model/`
+  schemas, types and state.
+- `shared` has no slices: `shared/{ui,api,lib,config}`, each with its `index.ts`.
+
+## Where does it go?
+
+- **Start in the page.** Code that one page uses stays in that page's slice.
+- Move it down when a second page needs it, or when it is a user action or a business concept that
+  stands on its own.
+- `shared` is not for leftovers: if it knows a business word, it is an entity or a feature.
+
+## Data
+
+- **Server state** lives in TanStack Query and nowhere else. An entity defines its reads in
+  `api/<name>-queries.ts` with `queryOptions`; a feature defines its write as a mutation hook that
+  invalidates them. Never copy a response into `useState`.
+- **What a link should restore** — page, filters, the open tab — lives in the URL.
+- **Everything else** is `useState` in the closest component. Add a global store only when state
+  that is neither of the above is needed far apart; nothing needs one today.
+- Only `shared/api/http.ts` calls `fetch`. Every answer is checked against a zod schema, and types
+  are inferred from it.
+- The browser calls `/api` on its own origin; the server that serves the app forwards it. No API
+  address and no secret reaches the bundle.
+[%- if framework == 'next' %]
+
+## Server and client
+
+- Files in `app/` are thin: they read the URL, start the request and render a page of `src/pages`.
+- Components are server components until they need state, effects or handlers. Put `'use client'`
+  on the smallest component that needs it.
+- A route prefetches with `queryClient.prefetchQuery` and `HydrationBoundary`; the client component
+  below reads the same query with `useQuery`.
+- `serverEnv()` is for the server only. Call it when handling a request, never at module level: the
+  value would be fixed when the image is built.
+[%- endif %]

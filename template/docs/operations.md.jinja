@@ -1,0 +1,55 @@
+# Operations
+
+## The image
+
+`[= container_file =]` builds one image for every environment.
+[%- if framework == 'react' %] It holds the static files and an nginx that serves
+them on port 8080, as a non-root user, and forwards `/api`.
+[%- else %] It holds the Next.js server, which listens on port
+3000 as a non-root user, and only the dependencies it uses.
+[%- endif %]
+
+```bash
+[= container =] build --target prod --tag [= app_name =] .
+[= container =] run --publish 3000:[= container_port =] --env API_URL=https://api.example.com [= app_name =]
+```
+
+| Setting | |
+|---|---|
+| `API_URL` | Where `/api` is forwarded: scheme and host, with no path and no final slash[= '. Required' if framework == 'react' else '. Default: `http://localhost:8000`' =] |
+
+It is read when the container [= 'starts' if framework == 'react' else 'runs' =], so the image that was tested is the one that is released.
+Everything in the JavaScript bundle is public: never put a secret there.
+[%- if framework == 'react' %] nginx looks the name up in DNS, not in
+`/etc/hosts`.
+[%- endif %]
+
+`GET /healthz` answers `200` while the server is up. It does not check the API.
+
+## Local stack
+
+`task [= container =]:up` runs that image next to a mock API, to try what will be released.
+
+| Task | What it does |
+|------|--------------|
+| `task [= container =]:up` / `task [= container =]:down` | Start / stop the stack |
+| `task [= container =]:smoke` | Check `/healthz`, a page and the API through the app |
+| `task [= container =]:logs` | Tail the logs |
+| `task [= container =]:prune` | Remove the project's containers and images |
+
+## Security headers
+
+[% if framework == 'react' -%]
+`nginx/default.conf.template` sets them. The Content-Security-Policy allows only the app's own
+origin: add each external one (images, analytics) there.
+[%- else -%]
+`next.config.ts` sets them. Its Content-Security-Policy does not restrict scripts, because Next.js
+inlines some;
+[the guide](https://nextjs.org/docs/app/guides/content-security-policy) shows how to do it with a
+nonce, which makes every page dynamic.
+[%- endif %]
+
+## Size budget
+
+`task check:build` fails when the compressed JavaScript or CSS goes over `.size-limit.json`. It
+counts every chunk, so it is more than one visit downloads.

@@ -1,0 +1,90 @@
+# [= app_name =]
+
+[= description =]
+
+A TypeScript frontend on **[= 'React' if framework == 'react' else 'Next.js' =]**, organised with
+[Feature-Sliced Design](https://feature-sliced.design/).
+
+## Quick start
+
+```bash
+task env:create          # install the dependencies and seed .env
+task run                 # http://localhost:3000, with hot reload and a mock API
+task check:all           # lint, types, dead code, tests + coverage, architecture, build + size
+task test:e2e            # the production build in a real browser
+task                     # every available task
+```
+
+Requirements: [Node.js](https://nodejs.org/) [= node_version =] or newer and [Task](https://taskfile.dev/).
+[= 'Podman (with a compose provider)' if container == 'podman' else 'Docker' =] for the containers and the security scans, and
+[uv](https://docs.astral.sh/uv/) for template updates.
+
+## Use a real API
+
+Set `API_URL` in `.env` and run `task run:live`. The browser always calls `/api` on the app's own
+origin, and the server forwards it, so the API needs no CORS.
+
+The example expects `GET` and `POST /api/v1/dummies` and `DELETE /api/v1/dummies/{id}`, which is what
+a project of [CJ-PY-TEMPLATES](https://github.com/cjgalvisc96/CJ-PY-TEMPLATES) (without
+authentication) offers on port 8000.
+
+## Built with
+
+| For | |
+|---|---|
+[%- if framework == 'react' %]
+| Build and routes | Vite, TanStack Router (typed routes, code split by route) |
+[%- else %]
+| Rendering and routes | Next.js App Router (typed routes, server rendering) |
+[%- endif %]
+| UI | React with React Compiler, Tailwind CSS |
+| Server data | TanStack Query, zod |
+| Forms | React Hook Form, zod |
+| Tests | Vitest, Testing Library, MSW, Playwright, axe |
+| Quality | Biome, TypeScript (strict), Knip, Steiger, size-limit, Trivy |
+
+## Layout
+
+```
+[%- if framework == 'next' %]
+app/                   # Next.js routes: thin, they render src/pages
+pages/                 # empty: keeps Next.js from taking src/pages for routes
+proxy.ts               # forwards /api to API_URL
+[%- endif %]
+src/
+├── app/               # [= 'routes, router, providers, global styles' if framework == 'react' else 'providers, global styles' =]
+├── pages/             # one slice per screen
+├── widgets/           # large blocks shared by pages: the header
+├── features/          # what the user does: create-dummy, delete-dummy
+├── entities/          # what the business has: dummy
+└── shared/            # UI kit, HTTP client, settings
+mocks/                 # the API this app expects, for the tests and for task run
+tests/  e2e/           # test helpers and architecture · browser tests
+docs/                  # architecture, development, operations
+```
+
+Imports only go down that list. `dummy` is an **example**: a complete vertical slice to copy, rename
+or delete once your own domain exists.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): the layers, where code goes, where state lives
+- [Development](docs/development.md): everyday tasks, tests, quality gates
+- [Operations](docs/operations.md): the image, configuration, security
+
+## Staying up to date
+
+This project came from [CJ-TS-TEMPLATES](https://github.com/cjgalvisc96/CJ-TS-TEMPLATES) and can take its later versions:
+`task template:check` tells whether there is one and `task template:update` merges it, keeping
+your changes. `.copier-answers.yml` records the version, so never edit it by hand.
+
+`renovate.json` keeps dependencies, images and CI actions current once the
+[Renovate](https://docs.renovatebot.com/) app is enabled for the repository.
+
+## AI-assisted development
+
+- `AGENTS.md` — the entry point AI tools read; it points into `.harness/`.
+- `.harness/` — everything an agent needs, for any model: `rules/`, `skills/`, `agents/`,
+  `commands/` and `hooks/` (start at `.harness/README.md`).
+- `.claude/` and `CLAUDE.md` — symlinks into `.harness/`, plus `.claude/settings.json`, which runs
+  the lint hook after each edit and denies reading `.env`.
